@@ -626,7 +626,7 @@ Canvas:
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
   m_UseReflectionProbes: 0
-  m_AdditionalShaderChannelsFlag: 0
+  m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
   m_SortingOrder: 0
@@ -3633,6 +3633,7 @@ GameObject:
   - component: {fileID: 425244611}
   - component: {fileID: 425244610}
   - component: {fileID: 425244609}
+  - component: {fileID: 425244614}
   m_Layer: 5
   m_Name: CombatLog
   m_TagString: Untagged
@@ -3751,6 +3752,27 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 425244607}
   m_CullTransparentMesh: 1
+--- !u!114 &425244614
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 425244607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbcef6c60986e41cb976ddf867b5b984, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IdleRPG.Runtime::IdleRPG.UI.BattleLogTabsUI
+  log: {fileID: 425244609}
+  showBattleLog: 0
+  cardPlate: {fileID: 21300000, guid: 844cde81068e84b3eb2f5dd0bbf556d7, type: 3}
+  attackIcon: {fileID: 21300000, guid: fe88c86ef9d1a44d4920dd2fa61b4c33, type: 3}
+  defenseIcon: {fileID: 21300000, guid: c85144de88ba844d485593e631cdb8f7, type: 3}
+  dpsIcon: {fileID: 21300000, guid: 1221196d7617f45dd868be9501712117, type: 3}
+  attackSpeedIcon: {fileID: 21300000, guid: 85ca119a216914f3e8a710608f3211c3, type: 3}
+  critIcon: {fileID: 21300000, guid: 68b7c1516607c424b9bb58f96d380602, type: 3}
+  critDamageIcon: {fileID: 21300000, guid: d2dd48b81484944f0b0159ec2eb37933, type: 3}
 --- !u!1 &483457780
 GameObject:
   m_ObjectHideFlags: 0
@@ -3792,10 +3814,10 @@ RectTransform:
   - {fileID: 1687699573}
   m_Father: {fileID: 1051376415}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 172, y: -97.59999}
+  m_SizeDelta: {x: 328, y: 179.19998}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &483457782
 MonoBehaviour:
@@ -3811,7 +3833,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: IdleRPG.Runtime::IdleRPG.UI.AbilityCellView
   castButton: {fileID: 483457785}
   plate: {fileID: 483457783}
+  wordsColumn: {fileID: 0}
   heroName: {fileID: 522956098}
+  abilityName: {fileID: 0}
   abilityIcon: {fileID: 1156749426}
   abilityIconColour: {fileID: 2021706790}
   abilityIconWipe: {fileID: 116487261}
@@ -5112,7 +5136,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294504684
   m_fontColor: {r: 0.9254902, g: 0.9411765, b: 0.972549, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -5270,10 +5294,10 @@ RectTransform:
   - {fileID: 222257366}
   m_Father: {fileID: 1558596246}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 228, y: -40}
+  m_SizeDelta: {x: 456, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &707378895
 MonoBehaviour:
@@ -5854,7 +5878,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294504684
   m_fontColor: {r: 0.9254902, g: 0.9411765, b: 0.972549, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -7553,10 +7577,10 @@ RectTransform:
   - {fileID: 1711939368}
   m_Father: {fileID: 1558596246}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 692, y: -40}
+  m_SizeDelta: {x: 456, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &997893052
 MonoBehaviour:
@@ -8060,7 +8084,9 @@ MonoBehaviour:
     abilityIcon: {fileID: 1156749426}
     abilityIconColour: {fileID: 2021706790}
     abilityIconWipe: {fileID: 116487261}
+    wordsColumn: {fileID: 0}
     heroName: {fileID: 522956098}
+    abilityName: {fileID: 0}
     hpBar: {fileID: 224541897}
     castButton: {fileID: 483457785}
     shownFill: 1
@@ -8069,7 +8095,9 @@ MonoBehaviour:
     abilityIcon: {fileID: 1986724450}
     abilityIconColour: {fileID: 1973014117}
     abilityIconWipe: {fileID: 797507060}
+    wordsColumn: {fileID: 0}
     heroName: {fileID: 217753631}
+    abilityName: {fileID: 0}
     hpBar: {fileID: 1040232364}
     castButton: {fileID: 2046719287}
     shownFill: 1
@@ -8078,7 +8106,9 @@ MonoBehaviour:
     abilityIcon: {fileID: 734700987}
     abilityIconColour: {fileID: 291517000}
     abilityIconWipe: {fileID: 699904750}
+    wordsColumn: {fileID: 0}
     heroName: {fileID: 504602000}
+    abilityName: {fileID: 0}
     hpBar: {fileID: 315701453}
     castButton: {fileID: 1393120673}
     shownFill: 1
@@ -10075,10 +10105,10 @@ RectTransform:
   - {fileID: 183256241}
   m_Father: {fileID: 1051376415}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 844, y: -97.59999}
+  m_SizeDelta: {x: 328, y: 179.19998}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1393120670
 MonoBehaviour:
@@ -10094,7 +10124,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: IdleRPG.Runtime::IdleRPG.UI.AbilityCellView
   castButton: {fileID: 1393120673}
   plate: {fileID: 1393120671}
+  wordsColumn: {fileID: 0}
   heroName: {fileID: 504602000}
+  abilityName: {fileID: 0}
   abilityIcon: {fileID: 734700987}
   abilityIconColour: {fileID: 291517000}
   abilityIconWipe: {fileID: 699904750}
@@ -11992,7 +12024,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294504684
   m_fontColor: {r: 0.9254902, g: 0.9411765, b: 0.972549, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -14053,7 +14085,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: IdleRPG.Runtime::IdleRPG.UI.FormationBoardView
   heroPrefab: {fileID: 7616648287958109751, guid: 14da3e7f1e8414454886aa242992fa2f, type: 3}
-  slotSize: {x: 160, y: 260}
+  slotSize: {x: 160, y: 176}
   columnGap: 26
   rowGap: 12
   slotColor: {r: 0, g: 0, b: 0, a: 0}
@@ -14229,10 +14261,10 @@ RectTransform:
   - {fileID: 1314870782}
   m_Father: {fileID: 1051376415}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 508, y: -97.59999}
+  m_SizeDelta: {x: 328, y: 179.19998}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2046719284
 MonoBehaviour:
@@ -14248,7 +14280,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: IdleRPG.Runtime::IdleRPG.UI.AbilityCellView
   castButton: {fileID: 2046719287}
   plate: {fileID: 2046719285}
+  wordsColumn: {fileID: 0}
   heroName: {fileID: 217753631}
+  abilityName: {fileID: 0}
   abilityIcon: {fileID: 1986724450}
   abilityIconColour: {fileID: 1973014117}
   abilityIconWipe: {fileID: 797507060}

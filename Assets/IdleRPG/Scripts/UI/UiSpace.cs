@@ -120,6 +120,18 @@ namespace IdleRPG.UI
         /// </summary>
         public const float HealthBarHeight = Space16 + Space8;
 
+        /// <summary>
+        /// The thin arena bar: no numbers sit inside it (they were removed), so it is half the old height and
+        /// reads as a slim life line under the sprite.
+        /// </summary>
+        public const float HealthBarThin = Space8 + Space4;
+
+        /// <summary>
+        /// The ability-cell bar: one Micro line of health numbers sits INSIDE it, so it keeps a taller body
+        /// than the arena bars.
+        /// </summary>
+        public const float HealthBarNumbers = Space32;
+
         // ------------------------------------------------------------------
         // Helpers - build the padding an editor scroll view wants out of the ladder.
         // ------------------------------------------------------------------
@@ -134,6 +146,12 @@ namespace IdleRPG.UI
         public static RectOffset Padding(float horizontal, float vertical)
         {
             return new RectOffset((int)horizontal, (int)horizontal, (int)vertical, (int)vertical);
+        }
+
+        /// <summary>One inset left and right, one at the top and a different one at the bottom.</summary>
+        public static RectOffset Padding(float horizontal, float top, float bottom)
+        {
+            return new RectOffset((int)horizontal, (int)horizontal, (int)top, (int)bottom);
         }
     }
 }

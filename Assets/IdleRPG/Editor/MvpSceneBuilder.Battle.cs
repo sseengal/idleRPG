@@ -24,17 +24,11 @@ namespace IdleRPG.EditorTools
         private const string HeroUnitSlotPrefabPath =
             "Assets/IdleRPG/Prefabs/UI/Battle/HeroUnitSlot.prefab";
 
-        /// <summary>The currency plate art, cropped from the owner's 100 x 100 export to its 30 x 30 block.</summary>
-        private const string CurrencyPlatePath = "Assets/IdleRPG/Art/UI/Containers/CurrencyContainer.png";
-
-        /// <summary>The green plus on a currency plate: cropped from the owner's 100 x 100 export to its 32 x 32 mark.</summary>
+        /// <summary>The green plus on a currency chip: cropped from the owner's 100 x 100 export to its 32 x 32 mark.</summary>
         private const string CurrencyPlusPath = "Assets/IdleRPG/Art/UI/Icons/currency_plus.png";
 
-        /// <summary>
-        /// 1 art pixel = 2 canvas units. The art is 30 px for a 64-unit icon, so a plate drawn at 1:1 would be half
-        /// the height of the chip; at 1/2 it is 60 units and its 4 px rim is 8 units, the same air the icon leaves.
-        /// </summary>
-        private const float CurrencyPlateScale = 0.5f;
+        /// <summary>The header plate art: the owner's currency container, 9-sliced and drawn at 2x.</summary>
+        private const string CurrencyPlatePath = "Assets/IdleRPG/Art/UI/Containers/CurrencyContainer.png";
 
         // ------------------------------------------------------------------
         // Header
@@ -130,7 +124,7 @@ namespace IdleRPG.EditorTools
             icon.preserveAspect = true;
 
             TextMeshProUGUI value = UiFactory.Text("Value", chip.transform, "0", UiType.Role.Display,
-                TextAlignmentOptions.Midline, UiTheme.Text);
+                TextAlignmentOptions.MidlineLeft, UiTheme.Text);
             // No vertical inset: the display font's own line box is taller than the chip, so an inset would make
             // TMP shrink the number to fit the BOX instead of only shrinking a too-long number. A zero inset is not
             // a spacing choice, so it does not need a role.
@@ -158,29 +152,16 @@ namespace IdleRPG.EditorTools
         }
 
         /// <summary>
-        /// The plate every currency item sits on: the owner's CurrencyContainer art (a 30 x 30 bevelled block).
-        ///
-        /// It was exported on a 100 x 100 canvas with the block at x 34-63, y 38-67, so the asset HERE is that block
-        /// cropped out (the source PNG at the project root is untouched). The 4 px rim is a 9-slice border, so the
-        /// bevel stays 1 art pixel at any width instead of smearing when a chip grows.
-        ///
-        /// The plate is drawn at 2x: 1 art pixel = 2 canvas units, so the 30 px art is 60 units tall inside a 64-unit
-        /// chip and the 4 px rim reads as 8 units - the same air the icon leaves.
+        /// The chip's surface: the owner's currency plate, 9-sliced and drawn at 2x so the rim stays one art pixel at
+        /// any chip width. The row sizes the chip; the plate only paints it.
         /// </summary>
         private static Image CreateCurrencyPlate(Transform parent, string name)
         {
-            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(CurrencyPlatePath);
-
-            if (sprite == null)
-            {
-                Debug.LogWarning($"[MvpSceneBuilder] Missing {CurrencyPlatePath}; the chip falls back to a flat block.");
-                return UiFactory.Panel(name, parent, (string)null, UiTheme.SurfaceChip, raycast: false);
-            }
-
             Image plate = UiFactory.Icon(name, parent, Color.white, false);
-            plate.sprite = sprite;
+            plate.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(CurrencyPlatePath);
             plate.type = Image.Type.Sliced;
-            plate.pixelsPerUnitMultiplier = CurrencyPlateScale;
+            plate.pixelsPerUnitMultiplier = 0.5f;
+            plate.raycastTarget = false;
             return plate;
         }
 
@@ -281,9 +262,10 @@ namespace IdleRPG.EditorTools
             }
 
             // Test pass 2026-09-30: bigger hero slots so placeholder art + HP bars read clearly.
-            // 15 Nov 2026: height 176 -> 260. The art keeps its size; the extra units are the nameplate band (name,
-            // health numbers, bar) below the sprite, paid for by the log band, not by the art.
-            SceneWiringUtility.SetField(formationBoard, "slotSize", new Vector2(160f, 260f));
+            // 15 Nov 2026: height 176 -> 260 for the nameplate band (name, health numbers, bar).
+            // 2026-12: the nameplate is gone from the arena (owner), so the slot returns to the art's own 176 and
+            // the formation rows pull closer together.
+            SceneWiringUtility.SetField(formationBoard, "slotSize", new Vector2(160f, 176f));
             // Cleanup pass 2026-09-30: no translucent tiles / row indicators behind heroes on the battle view.
             SceneWiringUtility.SetField(formationBoard, "slotColor", Color.clear);
 
@@ -421,7 +403,9 @@ namespace IdleRPG.EditorTools
             // Equal cells and one gap size: the same layout the running game applies, so a rebuild cannot differ.
             HorizontalLayoutGroup layout = stripObject.AddComponent<HorizontalLayoutGroup>();
             layout.spacing = UiSpace.Space8;
-            layout.padding = UiSpace.Padding(UiSpace.Space8);
+            // Top inset only: the strip's bottom edge sits on the stats content, and the 16-unit band gap comes from
+            // that content's own top inset, so the strip does not double it.
+            layout.padding = UiSpace.Padding(UiSpace.Space8, UiSpace.Space8, UiSpace.Space0);
             layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
@@ -570,7 +554,9 @@ namespace IdleRPG.EditorTools
         /// <summary>Combat feed strip between the viewport and the control dock.</summary>
         private static CombatLogUI BuildCombatLog(RectTransform pageRoot)
         {
-            Image strip = ContainerPanel("CombatLog", pageRoot, raycast: true);
+            // The log/stats strip draws NO background (owner): only its children - the tabs, the feed and the stats -
+            // are visible. The transparent Image is kept so the feed still receives drags.
+            Image strip = UiFactory.Panel("CombatLog", pageRoot, (string)null, Color.clear, raycast: true);
             UiFactory.Anchor(strip.rectTransform, Vector2.zero, new Vector2(1f, LogTop), UiSpace.PageMargin, UiSpace.Space8, UiSpace.PageMargin, UiSpace.Space8);
             CombatLogUI ui = strip.gameObject.AddComponent<CombatLogUI>();
 
@@ -606,7 +592,33 @@ namespace IdleRPG.EditorTools
 
             // One ink for the whole log (owner, 2026-11-23): white like every other label.
             SceneWiringUtility.SetField(ui, "ink", UiTheme.Text);
+
+            // Two tabs share this strip: the feed (above) and the party STATS sheet. The tab bar builds its own
+            // widgets at runtime; only the stat icons are authored here, so a scene rebuild keeps them wired.
+            BattleLogTabsUI tabs = strip.gameObject.AddComponent<BattleLogTabsUI>();
+            SceneWiringUtility.SetField(tabs, "log", ui);
+            SceneWiringUtility.SetField(tabs, "cardPlate", AssetDatabase.LoadAssetAtPath<Sprite>(CurrencyPlatePath));
+            SceneWiringUtility.SetField(tabs, "attackIcon", LoadStatIcon("pxi_sword_short"));
+            SceneWiringUtility.SetField(tabs, "defenseIcon", LoadStatIcon("pxi_shield_wood"));
+            SceneWiringUtility.SetField(tabs, "dpsIcon", LoadStatIcon("pxs_war_berserk"));
+            SceneWiringUtility.SetField(tabs, "attackSpeedIcon", LoadStatIcon("pxi_bow"));
+            SceneWiringUtility.SetField(tabs, "critIcon", LoadStatIcon("pxs_rng_aimed_shot"));
+            SceneWiringUtility.SetField(tabs, "critDamageIcon", LoadStatIcon("pxi_axe"));
             return ui;
+        }
+
+        /// <summary>One stat icon from the Tavmir Pixel Fantasy pack (imported as single sprites).</summary>
+        private static Sprite LoadStatIcon(string iconName)
+        {
+            Sprite icon = AssetDatabase.LoadAssetAtPath<Sprite>(
+                $"Assets/IdleRPG/Art/PixelFantasy_FreeStarter/4x/{iconName}.png");
+
+            if (icon == null)
+            {
+                Debug.LogWarning($"[MvpSceneBuilder] Missing stat icon '{iconName}'; its STATS row will be text only.");
+            }
+
+            return icon;
         }
     }
 }

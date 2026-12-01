@@ -59,6 +59,9 @@ namespace IdleRPG.UI
         /// <summary>True only while the player is physically dragging the feed (set by the drag relay).</summary>
         public bool UserDragging { get; set; }
 
+        /// <summary>The feed's scroll view. The battle-log tab bar reads it so its row can share the strip.</summary>
+        public ScrollRect Scroll => scrollRect;
+
         /// <summary>Layout group on the content; it owns the real padding and spacing used for the height.</summary>
         private VerticalLayoutGroup stack;
 

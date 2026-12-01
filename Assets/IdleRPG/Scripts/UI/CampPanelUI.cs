@@ -51,6 +51,7 @@ namespace IdleRPG.UI
             camp = manager != null ? manager.Camp : null;
             monetization = manager != null ? manager.Monetization : null;
 
+            ClearStripBackdrop();
             BuildActors();
             WireButtons();
 
@@ -104,6 +105,31 @@ namespace IdleRPG.UI
         private void OnCampClosed()
         {
             ApplyState(false);
+        }
+
+        /// <summary>
+        /// The camp band has NO background (owner): only the three blue choice cards are visible. The saved scene's
+        /// strip image is cleared here and its two drop shadows are removed.
+        /// </summary>
+        private void ClearStripBackdrop()
+        {
+            if (campStrip == null)
+            {
+                return;
+            }
+
+            Image face = campStrip.GetComponent<Image>();
+
+            if (face != null)
+            {
+                face.sprite = null;
+                face.color = Color.clear;
+            }
+
+            foreach (Shadow shadow in campStrip.GetComponents<Shadow>())
+            {
+                Destroy(shadow);
+            }
         }
 
         private void ApplyState(bool open)

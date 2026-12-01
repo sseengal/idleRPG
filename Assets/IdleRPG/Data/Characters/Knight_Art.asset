@@ -81,6 +81,10 @@ MonoBehaviour:
   DeathFps: 10
   AbilityFps: 10
   ArtFacesLeft: 0
+  NoShadowPoster: {fileID: 21300000, guid: d5d0a89a32fe486db2203e89dfe6c122, type: 3}
+  BasicAttackSlot: Attack01
   StrikeFrame: 3
+  Attack02StrikeFrame: -1
+  Attack03StrikeFrame: -1
   AbilityStrip: Block
   AbilityStrikeFrame: 0

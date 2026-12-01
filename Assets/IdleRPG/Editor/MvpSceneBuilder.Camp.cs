@@ -114,7 +114,8 @@ namespace IdleRPG.EditorTools
             viewRoot.SetActive(false);
 
             // The choices replace the ability strip, in the exact same band, so the player's hand does not move.
-            Image strip = ContainerPanel("CampStrip", battlePage, raycast: true);
+            // The band itself draws NOTHING (owner): only the three blue cards are visible.
+            Image strip = UiFactory.Panel("CampStrip", battlePage, (string)null, Color.clear, raycast: true);
             UiFactory.Anchor(strip.rectTransform, new Vector2(0f, LogTop), new Vector2(1f, BattleViewportBottom),
                 UiSpace.PageMargin, UiSpace.Space8, UiSpace.PageMargin, UiSpace.Space8);
 

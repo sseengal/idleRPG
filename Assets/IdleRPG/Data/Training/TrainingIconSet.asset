@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: TrainingIconSet
   m_EditorClassIdentifier: IdleRPG.Runtime::IdleRPG.Data.TrainingIconSet
   icons:
-  - {fileID: 21300000, guid: e00cb14f8db0a476cbf8782877382555, type: 3}
-  - {fileID: 21300000, guid: 5e34fa6ca98e041b0ab0a187db5203f6, type: 3}
-  - {fileID: 21300000, guid: bfcfc2e75ae53448d9eccfce79f7b3c8, type: 3}
-  - {fileID: 21300000, guid: 30edb043cef00472ca6358d6e18963dd, type: 3}
-  - {fileID: 21300000, guid: 86aa4a6db5a984b1bbf16bafec369802, type: 3}
-  - {fileID: 21300000, guid: bfa8660a7fa9744b5ae1c2cb2ff8d92b, type: 3}
-  - {fileID: 21300000, guid: d38b1301b49e64d1ea5ef79c391d0766, type: 3}
-  - {fileID: 21300000, guid: cafc2162bc24346268c0e76cbb002711, type: 3}
-  - {fileID: 21300000, guid: b26aea761ff5540e588290efe0efd1fb, type: 3}
-  - {fileID: 21300000, guid: 769b21697a176492ea346e482d333b43, type: 3}
+  - {fileID: 21300000, guid: fe88c86ef9d1a44d4920dd2fa61b4c33, type: 3}
+  - {fileID: 21300000, guid: c85144de88ba844d485593e631cdb8f7, type: 3}
+  - {fileID: 21300000, guid: 503884c72f0e64596a0c06e557083e15, type: 3}
+  - {fileID: 21300000, guid: 98bf8a4754e164addbf6ef889bb32c7f, type: 3}
+  - {fileID: 21300000, guid: c527bdee62b9f4eda8db90525bbf66e7, type: 3}
+  - {fileID: 21300000, guid: 2f16e7a0105d34a7ea7bf3191dfb2f1e, type: 3}
+  - {fileID: 21300000, guid: 92a19b016d63f4ad0851f5be1607dc50, type: 3}
+  - {fileID: 21300000, guid: 2575daed7cfa649b68d67907bb9fba21, type: 3}
+  - {fileID: 21300000, guid: e6479db4af7524c9c9eccb032f35a8fc, type: 3}
+  - {fileID: 21300000, guid: 85379027e1740400badb155c42c20da3, type: 3}

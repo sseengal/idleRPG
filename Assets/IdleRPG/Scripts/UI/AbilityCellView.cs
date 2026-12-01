@@ -8,8 +8,8 @@ namespace IdleRPG.UI
     /// <summary>
     /// One hero's ability cell, built in code so the layout has ONE owner.
     ///
-    /// ELI5: one wide button per hero. On the left is a big square picture of that hero's move, as tall as the button
-    /// itself. On the right are the hero's name, the hero's health numbers and the hero's health bar. The bar slides
+    /// ELI5: one wide button per hero. On the left is the hero himself, as tall as the button. On the right are the
+    /// hero's name, the equipped ability's name, the hero's health numbers and the hero's health bar. The bar slides
     /// to its new length instead of jumping. The picture fills with colour as the move comes back, so a resting move
     /// reads grey and a ready one is bright. The button wears the SAME blue plate as every other button in the game.
     ///
@@ -33,59 +33,47 @@ namespace IdleRPG.UI
         public const float IconSize = ArtPixels * IconZoom;
 
         /// <summary>
-        /// The health bar's height comes from the gauge role: tall enough to read at a glance beside three other
-        /// bars, and the same height the arena nameplates use.
+        /// The ability bar: one Micro line of health numbers sits INSIDE it, so it keeps a taller body than the
+        /// arena's thin bars.
         /// </summary>
-        private const float BarHeight = UiSpace.HealthBarHeight;
-
-        /// <summary>One line of Micro numbers: the health pair sits on its own line, never inside the bar.</summary>
-        private static readonly float NumbersHeight = UiType.LineHeight(UiType.Role.Micro);
-
-        /// <summary>Numbers to bar. They belong to the bar, so they sit closer to it than to the words.</summary>
-        private const float NumbersGap = UiSpace.Space2;
+        private const float BarHeight = UiSpace.HealthBarNumbers;
 
         /// <summary>
         /// The card's inset. The picture and the words both start this far inside the plate, so neither touches the
-        /// plate's 9-slice border. Base (10), not CardPadding (12): at 12 the words column falls to 134 units and the
-        /// health pair needs 133 - one unit of margin is not enough.
+        /// plate's 9-slice border.
         /// </summary>
         private const float CellInset = UiSpace.Space8;
 
         /// <summary>The words' left edge: the inset, the picture, then one gap - so the gap is the same all round.</summary>
         private const float ColumnLeft = CellInset + IconSize + CellInset;
 
-        /// <summary>One line of the hero's name. Whose button this is: the only words the button carries.</summary>
+        /// <summary>One line of the hero's name. Whose button this is: the identity line.</summary>
         private static readonly float HeroNameHeight = UiType.LineHeight(UiType.Role.Small);
 
-        /// <summary>
-        /// The gap between the hero's name and the health block. It is the only gap between words and numbers, so it
-        /// is one step wider than the hairline the two text lines used to share.
-        /// </summary>
-        private const float GroupGap = UiSpace.Space8;
+        /// <summary>One line of the equipped ability's name: what the press does.</summary>
+        private static readonly float AbilityNameHeight = UiType.LineHeight(UiType.Role.Micro);
+
+        /// <summary>The hero name and the ability name read as one block, so they sit closer than the health block.</summary>
+        private const float AbilityNameGap = UiSpace.Space4;
 
         /// <summary>
-        /// The whole words block plus its health block, measured from the bottom of the bar to the top of the name.
+        /// Poster canon: every hero poster is 26 art pixels tall with 3 px of air above the head and at least 2 px of
+        /// ground under the feet. The words stage is the VISIBLE hero band, never the button's content edge.
         /// </summary>
-        private static readonly float StackHeight =
-            HeroNameHeight + GroupGap + NumbersHeight + NumbersGap + BarHeight;
-
-        // The heights below are measured from the card's middle, so the block stays centred on the picture
-        // whatever height the strip gives the card. Built bottom-up, so one gap change moves everything above it.
-
-        /// <summary>The health bar's middle, from the card's middle.</summary>
-        private static readonly float BarY = -StackHeight * 0.5f + BarHeight * 0.5f;
-
-        /// <summary>The numbers' middle: one line above the bar, so the pair reads as that bar's value.</summary>
-        private static readonly float NumbersY = BarY + BarHeight * 0.5f + NumbersGap + NumbersHeight * 0.5f;
-
-        /// <summary>The hero's name's middle, from the card's middle.</summary>
-        private static readonly float HeroNameY = NumbersY + NumbersHeight * 0.5f + GroupGap + HeroNameHeight * 0.5f;
+        private const float PosterHeadroomPixels = 3f;
+        private const float PosterGroundPixels = 2f;
 
         [SerializeField] private Button castButton;
         [SerializeField] private UiPlateButton plate;
 
+        /// <summary>The words column: names at the top, health bar at the bottom, both justified to the portrait.</summary>
+        [SerializeField] private RectTransform wordsColumn;
+
         /// <summary>The hero's own name - identity, not state, so it does not dim with the countdown.</summary>
         [SerializeField] private TextMeshProUGUI heroName;
+
+        /// <summary>The equipped ability's name - what the press does.</summary>
+        [SerializeField] private TextMeshProUGUI abilityName;
 
         /// <summary>The grey base copy of the picture. Its UIEffect drains it to luminance at build time.</summary>
         [SerializeField] private Image abilityIcon;
@@ -109,7 +97,9 @@ namespace IdleRPG.UI
                 abilityIcon = abilityIcon,
                 abilityIconColour = abilityIconColour,
                 abilityIconWipe = abilityIconWipe,
+                wordsColumn = wordsColumn,
                 heroName = heroName,
+                abilityName = abilityName,
                 hpBar = hpBar,
                 castButton = castButton,
 
@@ -124,11 +114,39 @@ namespace IdleRPG.UI
         /// </summary>
         public static AbilityCellView Build(Transform parent, int index)
         {
-            // The cell is a BUTTON with the app's own face: the shared container plate in ButtonBlue, the colour every
-            // other button in the game wears. It carries the press squash and the grayscale lock for free.
+            // The cell is a NEUTRAL button: the same face the lobby's secondary buttons wear. Its art carries the
+            // colour, so it is drawn untinted; an empty skin falls back to the old tintable plate.
             Image face = UiParts.Panel(parent, "Hero" + index, Vector2.zero, Vector2.one, PanelKind.Card,
-                raycast: true, tint: UiTheme.ButtonBlue);
+                raycast: true, tint: Color.white);
             face.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            Sprite faceArt = null;
+            Color faceInk = UiTheme.Text;
+            UiSkin skin = UiSkin.Current;
+
+            // Blue is the battle page's own face. Neutral stays as the fallback so an older skin still draws.
+            if (skin.blueButtonSprite != null)
+            {
+                faceArt = skin.blueButtonSprite;
+                faceInk = skin.neutralButtonInk;
+            }
+            else if (skin.TryResolveButtonFace(ButtonFace.Neutral, out Sprite resolvedFace, out Color resolvedInk))
+            {
+                faceArt = resolvedFace;
+                faceInk = resolvedInk;
+            }
+
+            if (faceArt != null)
+            {
+                face.sprite = faceArt;
+                face.type = Image.Type.Sliced;
+                face.pixelsPerUnitMultiplier = skin.buttonBorderScale;
+                face.color = Color.white;
+            }
+            else
+            {
+                face.color = UiTheme.ButtonBlue;
+            }
 
             Button button = face.gameObject.AddComponent<Button>();
             button.targetGraphic = face;
@@ -136,7 +154,11 @@ namespace IdleRPG.UI
 
             UIEffect effect = face.gameObject.AddComponent<UIEffect>();
             UiPlateButton plateView = face.gameObject.AddComponent<UiPlateButton>();
-            plateView.Bind(face.rectTransform, face, null, effect, button, UiTheme.ButtonBlue, UiTheme.SelectedBlue);
+            plateView.Bind(face.rectTransform, face, null, effect, button,
+                faceArt != null ? Color.white : UiTheme.ButtonBlue,
+                faceArt != null ? Color.white : UiTheme.SelectedBlue,
+                slimBorder: faceArt == null,
+                ink: faceArt != null ? faceInk : (Color?)null);
 
             AbilityCellView cell = face.gameObject.AddComponent<AbilityCellView>();
             cell.castButton = button;
@@ -183,27 +205,33 @@ namespace IdleRPG.UI
             // The words column: everything to the right of the picture, inset the same amount from the card's edge.
             // It is a plain node with no picture of its own, so the panel can hide the words and leave the plate.
             RectTransform column = UiRuntime.CreateNode("Words", face.transform).GetComponent<RectTransform>();
-            column.anchorMin = Vector2.zero;
-            column.anchorMax = Vector2.one;
-            column.offsetMin = new Vector2(ColumnLeft, 0f);
-            column.offsetMax = new Vector2(-CellInset, 0f);
 
-            // Whose button this is. One line, centred vertically in the block: the player reads the hero first, and
-            // three buttons in a row must be tellable apart at a glance.
+            // The column is the VISIBLE hero band, centred on the portrait rect: names at the head line, bar at the
+            // ground line. It starts at the slot size; the panel re-sizes it to the drawn portrait.
+            column.anchorMin = new Vector2(0f, 0.5f);
+            column.anchorMax = new Vector2(1f, 0.5f);
+            column.offsetMin = new Vector2(ColumnLeft, -IconSize * 0.5f);
+            column.offsetMax = new Vector2(-(CellInset + UiSpace.Space16), IconSize * 0.5f);
+            cell.wordsColumn = column;
+            SetWordsStage(column, IconSize, 26f);
+
+            // Whose button this is. Hero name and ability name are ONE group at the top.
             cell.heroName = UiRuntime.CreateText(column, "HeroName", string.Empty, UiType.Role.Small,
-                TextAlignmentOptions.Left, UiTheme.Text);
-            PlaceInColumn(cell.heroName.rectTransform, HeroNameY, HeroNameHeight);
+                TextAlignmentOptions.MidlineLeft, UiTheme.Text);
+            PlaceTop(cell.heroName.rectTransform, 0f, HeroNameHeight);
 
-            // The hero's health: the SAME widget the arena units wear (HpBarView), so a hero reads the same in both
-            // places. The numbers sit on their own line just above the bar, right-aligned to its end: at Micro the
-            // pair "493/494" is 133 units wide, which leaves no room for a bar beside it in a 146-unit column.
-            TextMeshProUGUI value = UiRuntime.CreateText(column, "Value", string.Empty,
-                UiType.Role.Micro, TextAlignmentOptions.MidlineRight, UiTheme.Text);
-            PlaceInColumn(value.rectTransform, NumbersY, NumbersHeight);
+            // What the press does: the equipped ability's own name, one quiet line under the owner.
+            cell.abilityName = UiRuntime.CreateText(column, "AbilityName", string.Empty, UiType.Role.Micro,
+                TextAlignmentOptions.MidlineLeft, UiTheme.InkMedium);
+            cell.abilityName.textWrappingMode = TextWrappingModes.NoWrap;
+            cell.abilityName.overflowMode = TextOverflowModes.Masking;
+            PlaceTop(cell.abilityName.rectTransform, HeroNameHeight + AbilityNameGap, AbilityNameHeight);
 
+            // The hero's health: the SAME widget the arena units wear (HpBarView). The numbers sit INSIDE the bar,
+            // centred, so the bar itself says the value without a second line.
             GameObject barObject = UiRuntime.CreateNode("HpBar", column);
             RectTransform barRect = barObject.GetComponent<RectTransform>();
-            PlaceInColumn(barRect, BarY, BarHeight);
+            PlaceBottom(barRect, BarHeight);
 
             // Near-black track: the empty part of a bar must still look like a bar on any backdrop, and the bright
             // fill must have an edge to stop against.
@@ -223,24 +251,59 @@ namespace IdleRPG.UI
             fill.raycastTarget = false;
             UiRuntime.Stretch(fill.rectTransform);
 
+            // Drawn last, so the numbers sit on the fill, not under it.
+            TextMeshProUGUI value = UiRuntime.CreateText(barObject.transform, "Value", string.Empty,
+                UiType.Role.Micro, TextAlignmentOptions.Center, UiTheme.Text);
+            value.textWrappingMode = TextWrappingModes.NoWrap;
+            value.overflowMode = TextOverflowModes.Masking;
+            UiRuntime.Stretch(value.rectTransform, UiSpace.Space4, UiSpace.Space0, UiSpace.Space4, UiSpace.Space0);
+
             cell.hpBar = barObject.AddComponent<HpBarView>();
             cell.hpBar.ConfigureRuntime(fill, ghost, value);
 
             return cell;
         }
 
-        /// <summary>
-        /// Lays one child across the whole words column at a height measured from the column's middle. Using the
-        /// middle, not the bottom, keeps the block centred on the picture whatever height the strip gives the card;
-        /// using a stretched width lets the words use every unit the picture leaves.
-        /// </summary>
-        private static void PlaceInColumn(RectTransform rect, float centreY, float height)
+        /// <summary>Anchors a child to the TOP of the words column at a fixed height.</summary>
+        private static void PlaceTop(RectTransform rect, float topOffset, float height)
         {
-            rect.anchorMin = new Vector2(0f, 0.5f);
-            rect.anchorMax = new Vector2(1f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
             rect.sizeDelta = new Vector2(0f, height);
-            rect.anchoredPosition = new Vector2(0f, centreY);
+            rect.anchoredPosition = new Vector2(0f, -topOffset);
+        }
+
+        /// <summary>Anchors a child to the BOTTOM of the words column at a fixed height.</summary>
+        private static void PlaceBottom(RectTransform rect, float height)
+        {
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.sizeDelta = new Vector2(0f, height);
+            rect.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>
+        /// Sets the words column to the visible hero band: the drawn portrait minus the poster canon's headroom and
+        /// ground. Names then sit on the head line and the bar on the ground line, so the words never reach the
+        /// button's edge. Art height 0 means "no poster canon" and uses the full drawn height.
+        /// </summary>
+        public static void SetWordsStage(RectTransform column, float drawnHeight, float artHeight)
+        {
+            if (column == null)
+            {
+                return;
+            }
+
+            float headroom = artHeight > 0f ? drawnHeight * (PosterHeadroomPixels / artHeight) : 0f;
+            float ground = artHeight > 0f ? drawnHeight * (PosterGroundPixels / artHeight) : 0f;
+            float stage = Mathf.Max(1f, drawnHeight - headroom - ground);
+
+            // The stage is centred on the visible band, not on the sprite rect (the headroom and ground differ).
+            float centre = (ground - headroom) * 0.5f;
+            column.offsetMin = new Vector2(column.offsetMin.x, centre - stage * 0.5f);
+            column.offsetMax = new Vector2(column.offsetMax.x, centre + stage * 0.5f);
         }
 
         /// <summary>
@@ -257,16 +320,18 @@ namespace IdleRPG.UI
         }
 
         /// <summary>
-        /// The colour copy keeps its TRUE width and is pinned to the curtain's left edge. That is the whole trick: a
-        /// narrow curtain then CROPS the art instead of squashing it into a narrower picture.
+        /// The colour copy is CENTRED on the same box as the grey copy, so the two always sit on the same pixels.
+        /// Its rect never moves; only the curtain's right edge does, so the colour is cropped (never squashed) as
+        /// the wait runs out. Pinning it to the curtain's left edge used to shift narrow portraits ~16 units and
+        /// let the grey copy peek out as a dark double.
         /// </summary>
         private static void PlaceColour(RectTransform rect)
         {
-            rect.anchorMin = new Vector2(0f, 0f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 0.5f);
-            rect.sizeDelta = new Vector2(IconSize, 0f);
-            rect.anchoredPosition = Vector2.zero;
+            rect.anchorMin = new Vector2(0f, 0.5f);
+            rect.anchorMax = new Vector2(0f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(IconSize, IconSize);
+            rect.anchoredPosition = new Vector2(IconSize * 0.5f, 0f);
         }
     }
 }

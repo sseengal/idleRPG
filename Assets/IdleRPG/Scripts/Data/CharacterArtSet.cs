@@ -48,6 +48,9 @@ namespace IdleRPG.Data
         /// <summary>Static first frame for thumbnails and non-animated fallback.</summary>
         public Sprite Poster => Idle != null && Idle.Length > 0 ? Idle[0] : null;
 
+        [Tooltip("Static first idle frame WITHOUT the baked ground shadow, used by the ability buttons. Empty = Poster.")]
+        public Sprite NoShadowPoster;
+
         /// <summary>
         /// Picks the attack strip the character actually has: the FIRST attack, which is the pack's primary swing,
         /// falling back to the second, then the third, then idle.

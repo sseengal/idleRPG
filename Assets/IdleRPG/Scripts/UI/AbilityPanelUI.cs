@@ -11,8 +11,8 @@ namespace IdleRPG.UI
     /// <summary>
     /// The battle page's ability strip, one cell per hero (Ability-Plan).
     ///
-    /// ELI5: three buttons under the fight. Each one is that hero's special move: a big picture on the left, and on
-    /// the right the hero's name, the hero's health numbers and health bar. Press one and that hero uses the move.
+    /// ELI5: three buttons under the fight. Each one is that hero: his own picture on the left, and on the right his
+    /// name, the name of his special move, his health numbers and health bar. Press one and that hero uses the move.
     ///
     /// The cell's LOOK lives in <see cref="AbilityCellView.Build"/> - one owner for the layout. This class only
     /// drives the STATE: the picture, the health bar and the words. A press queues that hero's cast; everything
@@ -38,8 +38,14 @@ namespace IdleRPG.UI
             /// <summary>The curtain: width IS the countdown, so the picture fills with colour left to right.</summary>
             public RectTransform abilityIconWipe;
 
+            /// <summary>The words column, bounded to the drawn portrait height so names and the bar can justify to it.</summary>
+            public RectTransform wordsColumn;
+
             /// <summary>The hero's own name. Identity, not state: it stays bright through a cooldown.</summary>
             public TextMeshProUGUI heroName;
+
+            /// <summary>The equipped ability's name: what the press does.</summary>
+            public TextMeshProUGUI abilityName;
 
             /// <summary>The hero's health, numbers included: the same widget the arena units wear.</summary>
             public HpBarView hpBar;
@@ -64,6 +70,12 @@ namespace IdleRPG.UI
         private const float FillEasePerSecond = 16f;
 
         private GameManager manager;
+
+        /// <summary>
+        /// One drawn height for EVERY portrait: the largest height at which the widest party frame still fits
+        /// the icon box. Equal heights make the three buttons read as one row of characters.
+        /// </summary>
+        private float portraitHeight;
 
         /// <summary>True once each button has its press listener. Those listeners do not survive the editor.</summary>
         private bool wired;
@@ -110,7 +122,7 @@ namespace IdleRPG.UI
 
             // Equal cells, one gap size: 1, 2 or 3 heroes can never drift apart.
             strip.spacing = UiSpace.Space8;
-            strip.padding = UiSpace.Padding(UiSpace.Space8);
+            strip.padding = UiSpace.Padding(UiSpace.Space8, UiSpace.Space8, UiSpace.Space0);
             strip.childAlignment = TextAnchor.MiddleCenter;
             strip.childControlWidth = true;
             strip.childControlHeight = true;
@@ -130,6 +142,7 @@ namespace IdleRPG.UI
             }
 
             int count = Mathf.Max(1, party.ValidHeroCount);
+            portraitHeight = ComputePortraitHeight(party);
             rows = new Row[count];
 
             for (int i = 0; i < count; i++)
@@ -204,8 +217,8 @@ namespace IdleRPG.UI
         }
 
         /// <summary>
-        /// Drives one cell. Each part has ONE owner: the picture shows the move (and dims while resting or dead), the
-        /// bar and its numbers show the hero's life, and the name says whose button it is. The plate greys only when
+        /// Drives one cell. Each part has ONE owner: the picture shows the hero (and dims while resting or dead), the
+        /// bar and its numbers show the hero's life, and the two names say who and what. The plate greys only when
         /// nothing can be cast, so a cooling cell cannot flash a different colour every frame.
         ///
         /// The picture is the only clock: it is whole and bright when the move is ready, turns grey in the same frame
@@ -236,25 +249,29 @@ namespace IdleRPG.UI
             // cell already says "nothing here", and an empty bar would read as "nearly dead".
             bool showState = hasAbility && alive;
 
+            // The picture is the HERO, not the move: three faces tell the party apart faster than three icons. The
+            // poster is the first idle frame; all three are drawn at one shared height so the row reads as a set.
+            Sprite portrait = PosterFor(card);
+
             if (row.abilityIcon != null)
             {
-                Sprite icon = equipped != null ? equipped.Icon : null;
-
                 // Only on a change. Re-assigning the same sprite every frame would rebuild the canvas every frame.
-                if (row.abilityIcon.sprite != icon)
+                if (row.abilityIcon.sprite != portrait)
                 {
-                    row.abilityIcon.sprite = icon;
+                    row.abilityIcon.sprite = portrait;
 
                     if (row.abilityIconColour != null)
                     {
-                        row.abilityIconColour.sprite = icon;
+                        row.abilityIconColour.sprite = portrait;
                     }
+
+                    ApplyPortraitSize(row, portrait);
                 }
 
                 // The base keeps the old rule: dim while the move rests, dimmer still when the hero is down. It reads
                 // grey in every state, because its UIEffect drained it at build. While the press waits for its turn
                 // it turns amber instead: the queue is a state of the MOVE, and the art is where the player looks.
-                row.abilityIcon.enabled = icon != null;
+                row.abilityIcon.enabled = portrait != null;
                 row.abilityIcon.color = queued
                     ? UiTheme.StatusWarn
                     : (cooling || !alive ? UiTheme.TextMuted : Color.white);
@@ -263,7 +280,7 @@ namespace IdleRPG.UI
                 // curtain is still open, so this is the copy the player actually sees.
                 if (row.abilityIconColour != null)
                 {
-                    row.abilityIconColour.enabled = icon != null && showState;
+                    row.abilityIconColour.enabled = portrait != null && showState;
                     row.abilityIconColour.color = queued ? UiTheme.StatusWarn : Color.white;
                 }
             }
@@ -284,6 +301,20 @@ namespace IdleRPG.UI
                 }
 
                 row.heroName.enabled = alive && !string.IsNullOrEmpty(owner);
+            }
+
+            if (row.abilityName != null)
+            {
+                // What the press does. Identity like the owner's name, but it belongs to the MOVE, so it leaves the
+                // card when the hero is down or has nothing to cast.
+                string abilityLabel = equipped != null ? equipped.DisplayName : string.Empty;
+
+                if (row.abilityName.text != abilityLabel)
+                {
+                    row.abilityName.text = abilityLabel;
+                }
+
+                row.abilityName.enabled = showState && !string.IsNullOrEmpty(abilityLabel);
             }
 
             if (row.hpBar != null)
@@ -394,6 +425,98 @@ namespace IdleRPG.UI
         {
             PartyConfig party = manager != null && manager.Context != null ? manager.Context.Party : null;
             return party != null ? party.GetHero(index) : null;
+        }
+
+        /// <summary>The hero's still picture: the first idle frame, or the static icon when no art set exists.</summary>
+        private static Sprite PosterFor(HeroData card)
+        {
+            if (card == null)
+            {
+                return null;
+            }
+
+            Sprite poster = null;
+
+            if (card.ArtSet != null)
+            {
+                poster = card.ArtSet.NoShadowPoster != null ? card.ArtSet.NoShadowPoster : card.ArtSet.Poster;
+            }
+
+            return poster != null ? poster : card.HeroIcon;
+        }
+
+        /// <summary>
+        /// Finds the one drawn height every portrait shares: the tallest height at which the WIDEST party frame
+        /// still fits the icon box. A portrait is never stretched; only its width follows its own aspect.
+        /// </summary>
+        private static float ComputePortraitHeight(PartyConfig party)
+        {
+            float box = AbilityCellView.IconSize;
+            float widest = 1f;
+            bool found = false;
+
+            for (int i = 0; i < party.Heroes.Count; i++)
+            {
+                Sprite poster = PosterFor(party.GetHero(i));
+
+                if (poster == null || poster.rect.height <= 0f)
+                {
+                    continue;
+                }
+
+                found = true;
+                widest = Mathf.Max(widest, poster.rect.width / poster.rect.height);
+            }
+
+            return found ? Mathf.Min(box, box / widest) : box;
+        }
+
+        /// <summary>
+        /// Sizes both copies of the portrait to the shared height, centred. The colour copy keeps its fixed
+        /// position on the box; only the wipe's right edge moves, so the cooldown still crops it from the left.
+        /// </summary>
+        private void ApplyPortraitSize(Row row, Sprite portrait)
+        {
+            if (row.abilityIcon == null)
+            {
+                return;
+            }
+
+            float box = AbilityCellView.IconSize;
+            float height = portraitHeight > 1f ? portraitHeight : box;
+            float width = height;
+
+            if (portrait != null && portrait.rect.height > 0f)
+            {
+                float aspect = portrait.rect.width / portrait.rect.height;
+                width = height * aspect;
+
+                if (width > box)
+                {
+                    width = box;
+                    height = box / aspect;
+                }
+            }
+
+            RectTransform artRect = row.abilityIcon.rectTransform;
+            artRect.anchorMin = new Vector2(0.5f, 0.5f);
+            artRect.anchorMax = new Vector2(0.5f, 0.5f);
+            artRect.pivot = new Vector2(0.5f, 0.5f);
+            artRect.sizeDelta = new Vector2(width, height);
+            artRect.anchoredPosition = Vector2.zero;
+            row.abilityIcon.preserveAspect = false;
+
+            if (row.abilityIconColour != null)
+            {
+                RectTransform colourRect = row.abilityIconColour.rectTransform;
+                colourRect.sizeDelta = new Vector2(width, height);
+                colourRect.anchoredPosition = new Vector2(box * 0.5f, 0f);
+                row.abilityIconColour.preserveAspect = false;
+            }
+
+            // The names and the bar use the VISIBLE hero band: the portrait rect minus its headroom and ground.
+            float artHeight = portrait != null ? portrait.rect.height : 0f;
+            AbilityCellView.SetWordsStage(row.wordsColumn, height, artHeight);
         }
     }
 }

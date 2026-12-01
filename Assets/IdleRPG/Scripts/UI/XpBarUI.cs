@@ -51,10 +51,12 @@ namespace IdleRPG.UI
         private const float MinBarWidth = 120f;
 
         /// <summary>
-        /// The track keeps today's share of the strip: the old anchors were 0.18..0.82 of its height. A layout group
-        /// sizes the cross axis from sizeDelta, so the ratio has to be applied to the height directly.
+        /// The track fills three quarters of the row's content box. The row reserves the strip's own top inset +
+        /// padding, so that box is the visible gap between the arena and the ability buttons and the bar sits with
+        /// equal air above and below it. A layout group sizes the cross axis from sizeDelta, so the ratio is applied
+        /// to the height directly.
         /// </summary>
-        private const float TrackHeightRatio = 0.64f;
+        private const float TrackHeightRatio = 0.75f;
 
         /// <summary>One payment waiting to be shown. Shares are released one per arriving mote.</summary>
         private sealed class GainPacket
@@ -411,10 +413,15 @@ namespace IdleRPG.UI
             }
         }
 
-        /// <summary>Today's share of the strip, in canvas units. Recomputed when the strip's height changes.</summary>
+        /// <summary>
+        /// The track's share of the ROW CONTENT box, in canvas units. The row carries a 16-unit top padding (the
+        /// ability strip's own inset + padding), so subtracting it here centres the track in the visible gap between
+        /// the arena and the buttons. Recomputed when the strip's height changes.
+        /// </summary>
         private float TrackHeight()
         {
-            return Mathf.Max(1f, ((RectTransform)transform).rect.height * TrackHeightRatio);
+            float content = ((RectTransform)transform).rect.height - UiSpace.Space16;
+            return Mathf.Max(1f, content * TrackHeightRatio);
         }
 
         private void OnRectTransformDimensionsChange()
@@ -449,10 +456,8 @@ namespace IdleRPG.UI
 
             RectTransform root = (RectTransform)transform;
 
-            // A dark backing, so the bar reads as a strip in the row of strips instead of floating text.
-            Image backing = UiRuntime.CreatePanel(root, null, UiTheme.PanelDeep, raycast: false);
-            UiRuntime.Stretch(backing.rectTransform);
-            backing.transform.SetAsFirstSibling();
+            // A dark backing is deliberately absent: the XP band is transparent, and only the bar's own track
+            // carries colour.
 
             // The words and the bar live in one layout row. The labels are content-sized, so the gaps stay at the
             // ruler's numbers and the bar takes every unit that is left. No fixed slot, no dead space.
@@ -461,7 +466,7 @@ namespace IdleRPG.UI
             UiRuntime.Stretch(row);
 
             HorizontalLayoutGroup rowLayout = rowNode.AddComponent<HorizontalLayoutGroup>();
-            rowLayout.padding = new RectOffset((int)UiSpace.Space8, (int)UiSpace.Space8, 0, 0);
+            rowLayout.padding = UiSpace.Padding(UiSpace.Space8, UiSpace.Space16, UiSpace.Space0);
             rowLayout.spacing = UiSpace.Space16;
             rowLayout.childAlignment = TextAnchor.MiddleLeft;
             rowLayout.childControlWidth = true;
@@ -494,8 +499,8 @@ namespace IdleRPG.UI
             UiType.ApplyAuto(valueLabel, UiType.Role.Micro);
             UiRuntime.Stretch(valueLabel.rectTransform);
 
-            // The track takes the rest of the row. Its height is today's 64% of the strip, applied as sizeDelta:
-            // a layout group sizes the cross axis from sizeDelta, not from anchors.
+            // The track takes the rest of the row. Its height is the ratio of the row's content box, applied as
+            // sizeDelta: a layout group sizes the cross axis from sizeDelta, not from anchors.
             Image track = UiRuntime.CreatePanel(row, null, UiTheme.CardDark);
             track.name = "Track";
             track.raycastTarget = false;

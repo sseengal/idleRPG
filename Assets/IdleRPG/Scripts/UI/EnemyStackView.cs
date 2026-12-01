@@ -29,10 +29,10 @@ namespace IdleRPG.UI
         private const float SlotWidth = 160f;
 
         /// <summary>
-        /// Slot height: the art (about 160 with its animation frames) plus the nameplate band (95) plus a small top
-        /// margin. The nameplate is a fixed band, so the numbers never share pixels with the sprite.
+        /// Slot height matches the hero board: the sprite, one gap, and the thin health bar. The old 95-unit
+        /// nameplate band is gone, so the stack packs tighter.
         /// </summary>
-        private const float SlotHeight = 260f;
+        private const float SlotHeight = 176f;
 
         private const float SlotGap = 12f;
 

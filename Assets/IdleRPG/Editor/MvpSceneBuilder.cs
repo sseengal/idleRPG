@@ -55,14 +55,14 @@ namespace IdleRPG.EditorTools
         // 0.346..0.373, viewport 0.373..StageRowMinY, stage/wave row 0.93..0.99.
         //
         // 2026-11-26: the stage band is no longer a page fraction. It is a fixed strip at the top of the page - the
-        // land name on its own line, one Space8 above the trail, and SectionGap + Space8 of air under the trail. The
-        // header band already provides a SectionGap above the name, so the two breathers read equal (measured before:
-        // 46 units above the name against 19 under the dots). The arena's top follows the band, so a taller phone
-        // grows the arena, not the band.
+        // land name on its own line, one Space8 above the trail, and SectionGap of air under the trail. The
+        // header band already provides a SectionGap above the name, so the two breathers read equal. The band's
+        // bottom air is now exactly SectionGap: the arena below it owns no extra inset, so the gap between the trail
+        // and the arena is 16, the same as every other band gap on the page.
         private const float StageNameLine = UiType.Section * UiType.LeadingChrome;
         private const float StageTrailHeight = UiSpace.Space32;
         private const float StageBandHeight = StageNameLine + UiSpace.Space8 + StageTrailHeight
-            + UiSpace.SectionGap + UiSpace.Space8;
+            + UiSpace.SectionGap;
 
         // LogTop used to be 0.34, with a 79-unit tab bar above the log. The bar is gone and the hero cards live in
         // its place, so the band had to grow. It grew again when the cards became picture-left cards: the move's
@@ -433,7 +433,7 @@ namespace IdleRPG.EditorTools
 
             UiFactory.Anchor(bar.GetComponent<RectTransform>(),
                 new Vector2(0f, XpBandBottom), new Vector2(1f, XpBandTop),
-                UiSpace.PageMargin, UiSpace.Space2, UiSpace.PageMargin, UiSpace.Space2);
+                UiSpace.PageMargin, UiSpace.Space0, UiSpace.PageMargin, UiSpace.Space8);
 
             bar.AddComponent<IdleRPG.UI.XpBarUI>();
         }

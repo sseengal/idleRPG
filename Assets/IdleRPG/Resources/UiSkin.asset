@@ -17,6 +17,7 @@ MonoBehaviour:
   primaryButtonSprite: {fileID: 21300000, guid: 09edb7b5d091a41f4a4dfea44f461753, type: 3}
   dangerButtonSprite: {fileID: 21300000, guid: a338b3ce9f8eb4615b9dcbaa3466d002, type: 3}
   neutralButtonSprite: {fileID: 21300000, guid: e1623fac113cf4bcbb02c4d32516491b, type: 3}
+  blueButtonSprite: {fileID: 21300000, guid: 58960b858bd624285ba6abe9c49d6f8b, type: 3}
   frameSprite: {fileID: 21300000, guid: 12fb6d836c3054ea69731fa207d70fed, type: 3}
   frameBorderScale: 0.14285715
   bannerSprite: {fileID: 21300000, guid: a30e8246a4d0d49868e808bbfede21e1, type: 3}

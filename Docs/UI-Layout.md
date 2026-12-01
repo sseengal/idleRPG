@@ -69,7 +69,8 @@ The header's own numbers, all from `UiSpace`:
 | Bar height | 80 | `HeaderBarHeight` = the plate, no extra inset |
 | Plate art | `CurrencyContainer.png`, 30 × 30, 9-slice border 4, drawn at 2× (`pixelsPerUnitMultiplier` 0.5) | cropped from the owner's 100 × 100 export; the rim stays 1 art pixel at any chip width |
 | Icons | cropped to their visible art: gold 30 × 30, gem 36 × 31, token 36 × 39 | `Assets/IdleRPG/Art/UI/Icons/currency_*.png` — one height, so a round coin no longer reads smaller than a tall key |
-| Chip value | Display 56, **centred** in the space beside the icon, auto-shrinks to 26 | `UiType.ApplyAuto` |
+| Chip value | Display 56, **left-aligned** beside the icon, auto-shrinks to 26 | `UiType.ApplyAuto` |
+| Currency number | exact digits below 10,000 (`1010`, `1567`), then one decimal of the tier (`12.3K`, `1.2M`); rounding carries tiers, so `1000K` never appears | `NumberFormatter.FormatCurrency`; combat numbers keep the integer compact rule |
 | Menu | **three bars, no plate**; icon at the bar's right edge, so it sits halfway between the last plate and the screen edge | `UiRuntime.HamburgerSprite` |
 | Menu tap square | 144 × 144, right edge on the screen edge | `UiTouch.IconButtonHitSize` |
 | Row | 920 wide (stops one icon + one page margin short of the bar's right edge); 8 gaps | `MvpSceneBuilder.Battle.cs` |
@@ -83,6 +84,16 @@ builds the header from `UiSpace.HeaderBandHeight`, so it cannot change size with
 Fractions of the page (so they follow whatever height the page gets): arena **0.373–top**, party XP strip
 **0.346–0.373**, ability strip **0.226–0.346**, log **0–0.226**.
 Source: `LogTop = 0.226f`, `BattleViewportBottom = 0.346f`, `XpBandTop = 0.373f` in `MvpSceneBuilder.cs`.
+
+**The XP bar is centred in the visible gap (2026-12-01).** The gap runs from the arena bottom to the ability
+button top. That is the 0.027 page band **plus** the ability strip's own top inset + padding (16). `XpBarUI` gives
+its row a top padding of 16, so the row's content box is exactly the visible gap; the track fills 0.75 of that box
+and lands with equal air above and below. The band itself and the scene anchors are unchanged.
+
+**The ability words justify to the hero, not the button (2026-12-01).** Posters follow one canon: 26 art px tall,
+3 px of air above the head, at least 2 px of ground under the feet. The words column is the **visible band**
+(portrait height minus headroom and ground, ≈119 of 147 units), so the hero name sits on the head line and the HP
+bar on the ground line. `AbilityCellView.SetWordsStage` owns the maths; names/bar must never reach the button rim.
 
 **The stage band is a fixed 110-unit strip, not a fraction (2026-11-26).** Top of the page: the land name on its
 own line (46), one `Space8` above the trail (32), then `SectionGap` + `Space8` of air under the dots. The header
@@ -194,8 +205,8 @@ identical and cannot move a pixel.
 | `LabelPadX` / `LabelPadY` | 8 / 4 | a label inside a button |
 | `ChipPadX` / `ChipPadY` | 4 / 2 | a label inside a small chip (currency, boost) |
 
-Helpers: `UiSpace.Padding(all)` and `UiSpace.Padding(horizontal, vertical)` build the `RectOffset` a scroll
-view wants, so no screen writes `new RectOffset(...)` by hand.
+Helpers: `UiSpace.Padding(all)`, `UiSpace.Padding(horizontal, vertical)` and `UiSpace.Padding(horizontal, top,
+bottom)` build the `RectOffset` a scroll view or a row wants, so no screen writes `new RectOffset(...)` by hand.
 
 ## 5. Rules (apply to every change)
 

@@ -67,6 +67,7 @@ namespace IdleRPG.UI
             }
 
             RestyleCurrencyIcons();
+            ApplyChipAlignment();
             BuildMenuButton();
             ApplyLobbyState(gameManager == null || gameManager.State == GameState.Lobby);
 
@@ -78,6 +79,23 @@ namespace IdleRPG.UI
             }
 
             RefreshAll();
+        }
+
+        /// <summary>
+        /// The header keeps its plates (owner): the currencies wear the same plate art as the stat cards. Only the
+        /// alignment is set - the boost chip has no icon, so its word stays centred in its block.
+        /// </summary>
+        private void ApplyChipAlignment()
+        {
+            if (goldText != null)
+            {
+                goldText.alignment = TextAlignmentOptions.MidlineLeft;
+            }
+
+            if (gemsText != null)
+            {
+                gemsText.alignment = TextAlignmentOptions.MidlineLeft;
+            }
         }
 
         private void OnEnable()
@@ -418,7 +436,7 @@ namespace IdleRPG.UI
         {
             if (label != null)
             {
-                label.SetText(NumberFormatter.Format(value));
+                label.SetText(NumberFormatter.FormatCurrency(value));
             }
         }
     }

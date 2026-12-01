@@ -92,10 +92,51 @@ namespace IdleRPG.Utils
             return Format(value) + "/s";
         }
 
-        /// <summary>Label for a currency amount, e.g. "1.2M". Never null.</summary>
+        /// <summary>
+        /// Currency label. Generous by design: exact digits below 10,000 so every coin is visible, then one decimal
+        /// of the tier ("12.3K", "1.2M"). A rounded mantissa that reaches 1000 carries into the next tier, so
+        /// "1000K" can never appear. Never null.
+        /// </summary>
         public static string FormatCurrency(double value)
         {
-            return Format(value);
+            if (double.IsNaN(value))
+            {
+                return "0";
+            }
+
+            if (double.IsInfinity(value))
+            {
+                return "inf";
+            }
+
+            bool negative = value < 0d;
+            double magnitude = negative ? -value : value;
+
+            if (magnitude < 10000d)
+            {
+                long exact = (long)Math.Round(magnitude, MidpointRounding.AwayFromZero);
+                string body = exact.ToString("0", CultureInfo.InvariantCulture);
+                return negative ? "-" + body : body;
+            }
+
+            int tier = 0;
+            double scaled = magnitude;
+
+            while (scaled >= 1000d && tier < Suffixes.Length - 1)
+            {
+                scaled /= 1000d;
+                tier++;
+            }
+
+            scaled = Math.Round(scaled, 1, MidpointRounding.AwayFromZero);
+            if (scaled >= 1000d && tier < Suffixes.Length - 1)
+            {
+                scaled /= 1000d;
+                tier++;
+            }
+
+            string result = scaled.ToString("0.#", CultureInfo.InvariantCulture) + Suffixes[tier];
+            return negative ? "-" + result : result;
         }
 
         /// <summary>

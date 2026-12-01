@@ -56,6 +56,9 @@ namespace IdleRPG.UI
         [Tooltip("Slate. A secondary action: CANCEL, CLOSE, SOUND.")]
         public Sprite neutralButtonSprite;
 
+        [Tooltip("Blue. The ability cells and the three camp choices: the battle page's blue face.")]
+        public Sprite blueButtonSprite;
+
         [Header("Frame (75x75 gold-rimmed sheet frame, 5/5/5/5 border, baked colour)")]
         [Tooltip("The ornate frame: pause/settings sheet, framed cards. Drawn white-tinted.")]
         public Sprite frameSprite;

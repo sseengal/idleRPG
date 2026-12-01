@@ -87,10 +87,11 @@ namespace IdleRPG.UI
 
             Image face = button.targetGraphic as Image;
             UiSkin skin = UiSkin.Current;
+            Sprite art = skin.blueButtonSprite != null ? skin.blueButtonSprite : skin.neutralButtonSprite;
 
-            if (face != null && skin.neutralButtonSprite != null)
+            if (face != null && art != null)
             {
-                face.sprite = skin.neutralButtonSprite;
+                face.sprite = art;
                 face.type = Image.Type.Sliced;
                 face.pixelsPerUnitMultiplier = skin.buttonBorderScale;
                 face.color = Color.white;
