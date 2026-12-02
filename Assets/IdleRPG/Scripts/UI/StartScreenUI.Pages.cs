@@ -88,8 +88,8 @@ namespace IdleRPG.UI
             GameObject panel = new GameObject(name, typeof(RectTransform), typeof(Image));
             RectTransform rect = panel.GetComponent<RectTransform>();
             rect.SetParent(lobby.transform, false);
-            rect.anchorMin = new Vector2(0.02f, 0.13f);
-            rect.anchorMax = new Vector2(0.98f, 0.885f);
+            rect.anchorMin = new Vector2(0.02f, PageBottom);
+            rect.anchorMax = new Vector2(0.98f, PageTop);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             Image pageImage = panel.GetComponent<Image>();

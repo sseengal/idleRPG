@@ -85,15 +85,21 @@ namespace IdleRPG.UI
 
         private GameObject trainingPanel;
 
+        // ---- The lobby page band (one place, shared by every page panel) ----
+        // The page stops ABOVE the nav bar (0.03-0.14) so nothing on a page can ever sit under a tab.
+        private const float PageTop = 0.885f;
+        private const float PageBottom = 0.15f;
+
         // ---- Training tree (implementation lives in StartScreenUI.Training.cs) ----
         private RectTransform treeContent;
+        private RectTransform lobbyNav;
         private ScrollRect treeScroll;
         private bool treeBuilt;
         private float treeContentHeight;
-        private float treeRowH = 220f;
-        private float treeTopPad = 80f;
-        private const float NodeSize = 144f;
-        private const float TreeHeaderFraction = 0.896f;   // scroll sits under the pinned column headers
+        private float treeRowH = 330f;
+        private float treeTopPad = 120f;
+        private const float NodeSize = 240f;
+        private const float TreeHeaderFraction = 0.86f;   // fallback; the real band is measured from the cells
         private static readonly float[] ColumnX = { 129f, 388f, 648f, 907f };
 
         private readonly System.Collections.Generic.List<TreeView> treeViews =
@@ -104,12 +110,10 @@ namespace IdleRPG.UI
         private struct TreeView
         {
             public IdleRPG.Data.TrainingNode Node;
-            public Image Diamond;
-            public Image Glow;        // affordability halo behind the medallion
-            public UiPlateButton Plate;   // shared press/disabled behaviour on the diamond node
-            public Image Connector;   // line ABOVE this node (to the one above it)
-            public Image Badge;
-            public Image Ring;        // gold rim, shown once the node is owned
+            public Image Icon;        // the node's real art (null when the letter fallback is used)
+            public Image Rim;         // the gold outline: shown once this node is owned
+            public Image Pipe;        // the link above this node: dark while unowned, gold once this node is owned
+            public TextMeshProUGUI Letter;   // fallback glyph, created only while the icon set has no art
             public RectTransform Rect;
             public int Column;
         }
@@ -199,6 +203,11 @@ namespace IdleRPG.UI
 
             BuildLobbyCentre(lobbySafe);
 
+            // The nav bar has its OWN safe box on the canvas. Pages are children of the canvas and are built
+            // later, so without a layer of its own a page (or its popup card) drew over the tabs.
+            lobbyNav = Rect("NavSafeArea", lobby.transform, Vector2.zero, Vector2.one);
+            lobbyNav.gameObject.AddComponent<SafeAreaFitter>();
+
             for (int i = 0; i < Tabs.Length; i++)
             {
                 float width = 1f / Tabs.Length;
@@ -207,6 +216,8 @@ namespace IdleRPG.UI
                 navTabs[tab] = BuildFantasyTab(tab, new Vector2(xMin, TabBandBottomFraction),
                     new Vector2(xMin + width, TabBandTopFraction), () => OnTab(tab));
             }
+
+            lobbyNav.SetAsLastSibling();
 
             HighlightNav("BATTLE");
 
@@ -448,12 +459,9 @@ namespace IdleRPG.UI
         /// <summary>Keeps the bottom bar above whatever page panel was just opened.</summary>
         private void RaiseNav()
         {
-            foreach (System.Collections.Generic.KeyValuePair<string, FantasyTabButton> pair in navTabs)
+            if (lobbyNav != null)
             {
-                if (pair.Value != null && pair.Value.transform.parent != null)
-                {
-                    pair.Value.transform.parent.SetAsLastSibling();
-                }
+                lobbyNav.SetAsLastSibling();
             }
         }
 
@@ -463,7 +471,7 @@ namespace IdleRPG.UI
         {
             UiSkin skin = UiSkin.Current;
             // The tab bar lives in the same safe box as the centre, so the home bar never sits on top of it.
-            RectTransform tabRoot = Rect("Nav" + tab, lobbySafe != null ? lobbySafe : lobby.transform, aMin, aMax);
+            RectTransform tabRoot = Rect("Nav" + tab, lobbyNav != null ? lobbyNav : lobbySafe != null ? lobbySafe : lobby.transform, aMin, aMax);
 
             RectTransform glowRect = Rect("Glow", tabRoot, Vector2.zero, Vector2.one);
             glowRect.offsetMin = new Vector2(-16f, -16f);

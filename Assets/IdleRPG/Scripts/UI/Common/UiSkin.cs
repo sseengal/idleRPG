@@ -108,6 +108,18 @@ namespace IdleRPG.UI
         public Sprite gemIcon;
         public Sprite tokenIcon;
 
+        [Tooltip("The small green plus that marks anything buyable (currency plates, training nodes). " +
+                 "Empty hides the mark.")]
+        public Sprite plusIcon;
+
+        [Tooltip("The top bar's currency plate art (CurrencyContainer). Reused as the tile behind each training " +
+                 "column header, so a page tile and a header chip are one drawing. Empty falls back to the panel art.")]
+        public Sprite headerTileSprite;
+
+        [Tooltip("Screen units per art pixel for the header tile. 0.5 draws the art at 2x, so its 4 px rim stays " +
+                 "one art pixel at any tile size - the same scale the top bar's currency plates use.")]
+        public float headerTileScale = 0.5f;
+
         [Tooltip("Gear slot icons: 0 Weapon, 1 Armor, 2 Trinket. Empty falls back to the slot letter.")]
         public Sprite weaponIcon;
         public Sprite armorIcon;

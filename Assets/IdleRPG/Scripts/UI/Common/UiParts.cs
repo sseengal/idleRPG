@@ -1,3 +1,4 @@
+using IdleRPG.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -86,6 +87,33 @@ namespace IdleRPG.UI
         public static TextMeshProUGUI Banner(Transform panel, string text)
         {
             return UiBanner.Build(panel, text);
+        }
+
+        /// <summary>
+        /// The hero's still picture: the first idle frame WITHOUT its baked ground shadow, else the plain poster,
+        /// else the static icon.
+        ///
+        /// ELI5: the face of a hero. The animated art can be shown moving in a fight, but a header or a button wants
+        /// one still picture that sits flat on the page - a baked shadow would draw a second floor under it.
+        /// </summary>
+        public static Sprite HeroPoster(HeroData hero)
+        {
+            if (hero == null)
+            {
+                return null;
+            }
+
+            if (hero.ArtSet != null)
+            {
+                Sprite poster = hero.ArtSet.NoShadowPoster != null ? hero.ArtSet.NoShadowPoster : hero.ArtSet.Poster;
+
+                if (poster != null)
+                {
+                    return poster;
+                }
+            }
+
+            return hero.HeroIcon;
         }
 
         private static Image Build(Transform parent, string name, PanelKind kind, bool raycast, Color? tintOverride,

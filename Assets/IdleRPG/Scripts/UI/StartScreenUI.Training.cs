@@ -18,13 +18,37 @@ namespace IdleRPG.UI
     public sealed partial class StartScreenUI
     {
         private const int NodesPerLevel = 6;
-        private const float LevelGap = 96f;   // breathing room between levels, where the level bar sits
-        private const float ScrollButtonThreshold = NodesPerLevel * 220f + LevelGap;   // ~one level of scrolling
+        private const float LevelGap = 112f;   // breathing room between levels, where the level bar sits
+
+        /// <summary>One level of scroll: closer to the end than this keeps the jump button hidden.</summary>
+        private float ScrollButtonThreshold => NodesPerLevel * treeRowH + LevelGap;
+
+        // ---- Node furniture (canvas units at the 1080 reference) ----
+        // A square icon inside a TRUE diamond can be at most HALF the diamond's width: its corner sits on the
+        // diagonal. Four columns are 259 apart, so 240 is the widest diamond, and 120 the largest icon it holds.
+        private const float NodeIconSize = 120f;    // the icon inside the diamond
+        private const float PipeWidth = 32f;        // the link between two nodes
+        private const float BadgeSize = 48f;        // the green plus
+        private const float BadgeOffset = 72f;      // bottom-right of the node centre, on the diamond's edge
+        private const float RimThickness = 0.035f;  // the gold rim, as a fraction of the diamond's half-width
+
+        // ---- Pinned column header ----
+        private const float HeaderPortraitBox = 120f;   // the drawn HEIGHT every picture shares
+        private const float HeaderCellWidth = 230f;
+        private const float HeaderPartyCellWidth = 252f;
+
+        /// <summary>The header tile: one inset, the picture, one gap, the name line, one inset.</summary>
+        private static float HeaderCellHeight =>
+            2f * UiSpace.Space8 + HeaderPortraitBox + UiSpace.Space4 + UiType.LineHeight(UiType.Role.Small);
 
         private int treeHeroRows;
         private int treeLevelCount;
         private int treeNodeLayer;
+        private float treeHeaderFraction = TreeHeaderFraction;
         private GameObject scrollDownButton;
+
+        // ONE green plus per column, moved to that column's next node (see BuildColumnBadges).
+        private Image[] columnBadges;
 
         private Image treeFill;
         private int popupColumn;
@@ -65,8 +89,9 @@ namespace IdleRPG.UI
             GameObject panel = new GameObject("TrainingPanel", typeof(RectTransform), typeof(Image));
             RectTransform pr = panel.GetComponent<RectTransform>();
             pr.SetParent(lobby.transform, false);
-            pr.anchorMin = new Vector2(0.02f, 0.13f);
-            pr.anchorMax = new Vector2(0.98f, 0.885f);
+            // One page band for every lobby page (see StartScreenUI.PageTop / PageBottom).
+            pr.anchorMin = new Vector2(0.02f, PageBottom);
+            pr.anchorMax = new Vector2(0.98f, PageTop);
             pr.offsetMin = Vector2.zero;
             pr.offsetMax = Vector2.zero;
             Image panelImage = panel.GetComponent<Image>();
@@ -75,16 +100,26 @@ namespace IdleRPG.UI
             panelImage.type = Image.Type.Sliced;
             trainingPanel = panel;
 
+            // The header band is ONE cell plus its air, in canvas units - so the gap between the tiles and the
+            // first row stays the same on every screen instead of being a fraction that grows on a tall phone.
+            Canvas.ForceUpdateCanvases();
+            float panelHeight = pr.rect.height;
+            treeHeaderFraction = panelHeight > HeaderCellHeight
+                ? Mathf.Clamp01(1f - (HeaderCellHeight + 2f * UiSpace.Space4) / panelHeight)
+                : TreeHeaderFraction;
+
             BuildColumnHeaders(panel.transform);
 
             GameObject scrollGO = new GameObject("Scroll", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
             RectTransform sr = scrollGO.GetComponent<RectTransform>();
             sr.SetParent(panel.transform, false);
             sr.anchorMin = new Vector2(0f, 0f);
-            sr.anchorMax = new Vector2(1f, TreeHeaderFraction);
+            sr.anchorMax = new Vector2(1f, treeHeaderFraction);
             sr.offsetMin = Vector2.zero;
             sr.offsetMax = Vector2.zero;
-            scrollGO.GetComponent<Image>().color = UiTheme.Row;
+            // The scroll area draws no face of its own: the tree sits on the page, and a lighter strip behind it
+            // read as a second panel. The image stays (invisible) because a scroll needs a graphic to drag on.
+            scrollGO.GetComponent<Image>().color = UiTheme.VeilTrace;
             treeScroll = scrollGO.GetComponent<ScrollRect>();
             treeScroll.horizontal = false;
             treeScroll.vertical = true;
@@ -240,15 +275,18 @@ namespace IdleRPG.UI
                 }
             }
 
-            // Level bars: a thin gold strip with blue text, centred in each level gap and drawn in front.
+            // Level bars: a thin gold strip with dark ink, centred in each level gap and drawn in front.
             for (int level = 0; level < treeLevelCount; level++)
             {
                 float barFromBottom = treeTopPad + (level + 1) * NodesPerLevel * treeRowH + level * LevelGap + LevelGap * 0.5f;
                 CreateLevelBar(treeContent, treeContentHeight - barFromBottom, level + 1);
             }
 
-            scrollDownButton = IconBtn(panel.transform, "ScrollDown", new Vector2(0.845f, 0.005f),
-                new Vector2(0.985f, 0.105f), ArrowSprite(false), ScrollTreeToBottom);
+            BuildColumnBadges();
+
+            // The jump button sits INSIDE the page, clear of the nav bar underneath.
+            scrollDownButton = IconBtn(panel.transform, "ScrollDown", new Vector2(0.845f, 0.02f),
+                new Vector2(0.985f, 0.12f), ArrowSprite(), ScrollTreeToBottom);
 
             if (treeScroll != null)
             {
@@ -300,133 +338,134 @@ namespace IdleRPG.UI
         // ------------------------------------------------------------------
         private void BuildColumnHeaders(Transform parent)
         {
-            GameObject strip = new GameObject("TreeHeader", typeof(RectTransform), typeof(Image));
-            RectTransform sr = strip.GetComponent<RectTransform>();
+            // No shared strip any more: each branch wears its OWN tile, the same plate the header's currencies use.
+            GameObject band = new GameObject("TreeHeader", typeof(RectTransform));
+            RectTransform sr = band.GetComponent<RectTransform>();
             sr.SetParent(parent, false);
-            sr.anchorMin = new Vector2(0f, TreeHeaderFraction);
+            sr.anchorMin = new Vector2(0f, treeHeaderFraction);
             sr.anchorMax = new Vector2(1f, 1f);
             sr.offsetMin = Vector2.zero;
             sr.offsetMax = Vector2.zero;
-            Image stripImage = strip.GetComponent<Image>();
-            stripImage.color = UiTheme.Row;
-            stripImage.sprite = UiRuntime.PlateSprite;
-            stripImage.type = Image.Type.Sliced;
 
             int heroColumns = Mathf.Min(3, ColumnX.Length - 1);
 
             for (int i = 0; i < heroColumns; i++)
             {
-                BuildHeroHeader(strip.transform, i, HeroForColumn(i));
+                BuildHeroHeader(band.transform, i, HeroForColumn(i));
             }
 
-            BuildPartyHeader(strip.transform, ColumnX.Length - 1);
+            BuildPartyHeader(band.transform, ColumnX.Length - 1);
         }
 
         private void BuildHeroHeader(Transform parent, int column, HeroData hero)
         {
-            GameObject cell = new GameObject("HeroColumn" + column, typeof(RectTransform), typeof(Image), typeof(Button));
-            RectTransform cr = cell.GetComponent<RectTransform>();
-            cr.SetParent(parent, false);
-            cr.anchorMin = new Vector2(0f, 0.5f);
-            cr.anchorMax = new Vector2(0f, 0.5f);
-            cr.pivot = new Vector2(0.5f, 0.5f);
-            cr.sizeDelta = new Vector2(230f, 150f);
-            cr.anchoredPosition = new Vector2(ColumnX[column], 0f);
-
-            Image bg = cell.GetComponent<Image>();
-            bg.color = UiTheme.RowLight;
-
-            Button button = cell.GetComponent<Button>();
-            button.targetGraphic = bg;
-            button.transition = Selectable.Transition.None;
-            int captured = column;
-            button.onClick.AddListener(() => ScrollToColumn(captured));
-
-            Coffee.UIEffects.UIEffect cellEffect = cell.AddComponent<Coffee.UIEffects.UIEffect>();
-            UiPlateButton cellPlate = cell.AddComponent<UiPlateButton>();
-            cellPlate.Bind(cell.GetComponent<RectTransform>(), bg, null, cellEffect, button, UiTheme.RowLight, UiTheme.RowLight);
-
-            if (hero != null)
-            {
-                GameObject portraitGO = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
-                RectTransform prt = portraitGO.GetComponent<RectTransform>();
-                prt.SetParent(cell.transform, false);
-                prt.anchorMin = new Vector2(0f, 0.5f);
-                prt.anchorMax = new Vector2(0f, 0.5f);
-                prt.pivot = new Vector2(0f, 0.5f);
-                prt.sizeDelta = new Vector2(84f, 84f);
-                prt.anchoredPosition = new Vector2(10f, 0f);
-
-                Image portrait = portraitGO.GetComponent<Image>();
-                portrait.sprite = hero.HeroIcon;
-                portrait.preserveAspect = true;
-                portrait.raycastTarget = false;
-                portrait.color = hero.HeroIcon != null ? Color.white : UiTheme.InkGhost;
-
-                TextMeshProUGUI nameLabel = Text(cell.transform, "Name", new Vector2(0.40f, 0.20f),
-                    new Vector2(0.99f, 0.80f), hero.HeroName, UiType.Role.Small, Color.white);
-                nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
-                UiType.ApplyAuto(nameLabel, UiType.Role.Small);
-            }
-            else
-            {
-                Text(cell.transform, "Name", new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.82f),
-                    "Empty", UiType.Role.Small, UiTheme.Text);
-            }
+            Transform cell = BuildHeaderTile(parent, "HeroColumn" + column, column, HeaderCellWidth);
+            BuildHeaderPicture(cell, UiParts.HeroPoster(hero), HeaderCellWidth);   // the real idle frame
+            BuildHeaderName(cell, hero != null ? hero.HeroName : "Empty");
         }
 
         private void BuildPartyHeader(Transform parent, int column)
         {
-            GameObject cell = new GameObject("PartyColumn", typeof(RectTransform), typeof(Image), typeof(Button));
+            // Same tile and same picture rule as the heroes: the three-hero painting the bottom Party tab wears.
+            Transform cell = BuildHeaderTile(parent, "PartyColumn", column, HeaderPartyCellWidth);
+            BuildHeaderPicture(cell, tabPartyIcon, HeaderPartyCellWidth);
+            BuildHeaderName(cell, "Party");
+        }
+
+        /// <summary>
+        /// One branch tile: the SAME plate the top bar's currencies wear, so a page tile and a header chip are one
+        /// drawing. Tapping it jumps that column to its frontier.
+        /// </summary>
+        private Transform BuildHeaderTile(Transform parent, string name, int column, float width)
+        {
+            GameObject cell = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             RectTransform cr = cell.GetComponent<RectTransform>();
             cr.SetParent(parent, false);
             cr.anchorMin = new Vector2(0f, 0.5f);
             cr.anchorMax = new Vector2(0f, 0.5f);
             cr.pivot = new Vector2(0.5f, 0.5f);
-            cr.sizeDelta = new Vector2(252f, 150f);
+            cr.sizeDelta = new Vector2(width, HeaderCellHeight);
             cr.anchoredPosition = new Vector2(ColumnX[column], 0f);
 
-            Image bg = cell.GetComponent<Image>();
-            bg.color = UiTheme.RowWarm;
+            UiSkin skin = UiSkin.Current;
+            Image tile = cell.GetComponent<Image>();
+            tile.sprite = skin.headerTileSprite != null ? skin.headerTileSprite : UiRuntime.PlateSprite;
+            tile.type = Image.Type.Sliced;
+            tile.pixelsPerUnitMultiplier = skin.headerTileScale;
+            tile.color = Color.white;
 
             Button button = cell.GetComponent<Button>();
-            button.targetGraphic = bg;
+            button.targetGraphic = tile;
             button.transition = Selectable.Transition.None;
-            button.onClick.AddListener(() => ScrollToColumn(column));
+            int captured = column;
+            button.onClick.AddListener(() => ScrollToColumn(captured));
 
-            Text(cell.transform, "Title", new Vector2(0.04f, 0.76f), new Vector2(0.96f, 0.99f),
-                "PARTY", UiType.Role.Small, UiTheme.Text);
+            Coffee.UIEffects.UIEffect effect = cell.AddComponent<Coffee.UIEffects.UIEffect>();
+            UiPlateButton plate = cell.AddComponent<UiPlateButton>();
+            plate.Bind(cr, tile, null, effect, button, Color.white, Color.white);
 
-            // The three small portraits, so the party track reads as "everyone".
-            int count = manager != null && manager.Party != null ? manager.Party.Heroes.Count : 0;
-            int shown = Mathf.Min(3, count);
+            return cell.transform;
+        }
 
-            for (int i = 0; i < shown; i++)
+        /// <summary>The branch picture: one shared drawn HEIGHT, width from its own aspect, inset by one space.</summary>
+        private static void BuildHeaderPicture(Transform cell, Sprite art, float cellWidth)
+        {
+            GameObject portraitGO = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
+            RectTransform prt = portraitGO.GetComponent<RectTransform>();
+            prt.SetParent(cell, false);
+            prt.anchorMin = new Vector2(0.5f, 1f);
+            prt.anchorMax = new Vector2(0.5f, 1f);
+            prt.pivot = new Vector2(0.5f, 1f);
+            prt.anchoredPosition = new Vector2(0f, -UiSpace.Space8);
+            prt.sizeDelta = PosterSize(art, cellWidth - 2f * UiSpace.Space8);
+
+            Image portrait = portraitGO.GetComponent<Image>();
+            portrait.sprite = art;
+            portrait.preserveAspect = true;
+            portrait.raycastTarget = false;
+            portrait.color = art != null ? Color.white : UiTheme.InkGhost;
+        }
+
+        /// <summary>The name line, pinned to the tile's bottom inset, so it sits right under the picture.</summary>
+        private static void BuildHeaderName(Transform cell, string label)
+        {
+            TextMeshProUGUI text = Text(cell, "Name", Vector2.zero, Vector2.one, label,
+                UiType.Role.Small, Color.white);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            UiType.ApplyAuto(text, UiType.Role.Small);
+
+            RectTransform rt = text.rectTransform;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.offsetMin = new Vector2(UiSpace.Space8, UiSpace.Space8);
+            rt.offsetMax = new Vector2(-UiSpace.Space8, UiSpace.Space8 + UiType.LineHeight(UiType.Role.Small));
+        }
+
+        /// <summary>
+        /// The drawn size of a header picture. The HEIGHT is shared by every column, so three heroes and the
+        /// party badge line up; the width follows each picture's own aspect and is capped by the cell.
+        ///
+        /// ELI5: all faces are the same height. A wide picture just gets wider, it is never squashed.
+        /// </summary>
+        private static Vector2 PosterSize(Sprite art, float maxWidth)
+        {
+            float height = HeaderPortraitBox;
+            float width = height;
+
+            if (art != null && art.rect.height > 0f)
             {
-                HeroData hero = manager.Party.Heroes[i];
+                float aspect = art.rect.width / art.rect.height;
+                width = height * aspect;
 
-                if (hero == null)
+                if (width > maxWidth)
                 {
-                    continue;
+                    width = maxWidth;
+                    height = width / aspect;
                 }
-
-                GameObject miniGO = new GameObject("Mini" + i, typeof(RectTransform), typeof(Image));
-                RectTransform mr = miniGO.GetComponent<RectTransform>();
-                mr.SetParent(cell.transform, false);
-                mr.anchorMin = new Vector2(0.5f, 0.50f);
-                mr.anchorMax = new Vector2(0.5f, 0.50f);
-                mr.pivot = new Vector2(0.5f, 0.5f);
-                mr.sizeDelta = new Vector2(34f, 34f);
-                mr.anchoredPosition = new Vector2((i - (shown - 1) * 0.5f) * 40f, 0f);
-
-                Image mini = miniGO.GetComponent<Image>();
-                mini.sprite = hero.HeroIcon;
-                mini.preserveAspect = true;
-                mini.raycastTarget = false;
-                mini.color = hero.HeroIcon != null ? Color.white : UiTheme.InkGhost;
             }
 
-
+            return new Vector2(width, height);
         }
 
         private HeroData HeroForColumn(int column)
@@ -458,25 +497,29 @@ namespace IdleRPG.UI
         }
 
         // ------------------------------------------------------------------
-        // One node: diamond + icon + badge + connector
+        // One node: soft diamond + icon + pipe
         // ------------------------------------------------------------------
         private void MakeNode(TrainingNode node, float xPx, float centerY, int column, float connectorLength)
         {
-            Image connector = null;
+            Image pipe = null;
 
             if (connectorLength > 0f)
             {
+                // ONE image, two states: a dark silhouette (the road ahead) that turns gold once this node is
+                // owned. One object, not three - the page holds more than a thousand of them.
                 GameObject conGO = new GameObject("Con", typeof(RectTransform), typeof(Image));
                 RectTransform cr = conGO.GetComponent<RectTransform>();
                 cr.SetParent(treeContent, false);
                 cr.anchorMin = new Vector2(0f, 1f);
                 cr.anchorMax = new Vector2(0f, 1f);
                 cr.pivot = new Vector2(0.5f, 0.5f);
-                cr.sizeDelta = new Vector2(12f, connectorLength);
+                cr.sizeDelta = new Vector2(PipeWidth, connectorLength);
                 cr.anchoredPosition = new Vector2(xPx, -(centerY - connectorLength * 0.5f));
-                cr.SetSiblingIndex(treeNodeLayer);   // behind the nodes, above the bands and level badges
-                connector = conGO.GetComponent<Image>();
-                connector.color = UiTheme.LineGrey;
+                cr.SetSiblingIndex(treeNodeLayer);   // behind the nodes, above the fill
+
+                pipe = conGO.GetComponent<Image>();
+                pipe.color = UiTheme.SurfaceChip;
+                pipe.raycastTarget = false;
             }
 
             GameObject nodeGO = new GameObject("Node_" + node.NodeID, typeof(RectTransform));
@@ -488,101 +531,143 @@ namespace IdleRPG.UI
             nr.sizeDelta = new Vector2(NodeSize, NodeSize);
             nr.anchoredPosition = new Vector2(xPx, -centerY);
 
+            // The whole node takes the tap. The pad is a trace-coloured image (invisible to the eye, still a
+            // raycast target), so the touch square stays the full node whatever shape the diamond has.
+            GameObject hitGO = new GameObject("Hit", typeof(RectTransform), typeof(Image));
+            RectTransform hr = hitGO.GetComponent<RectTransform>();
+            hr.SetParent(nodeGO.transform, false);
+            UiRuntime.Stretch(hr);
+            Image hit = hitGO.GetComponent<Image>();
+            hit.color = UiTheme.VeilTrace;
+
+            // The slot and its rim: the fill is always the same dark as an unowned pipe, and a gold outline is
+            // shown on top once the node is purchased, so "owned" reads without changing the slot's colour.
             GameObject diaGO = new GameObject("Diamond", typeof(RectTransform), typeof(Image));
             RectTransform dr = diaGO.GetComponent<RectTransform>();
             dr.SetParent(nodeGO.transform, false);
-            dr.anchorMin = Vector2.zero;
-            dr.anchorMax = Vector2.one;
-            dr.offsetMin = new Vector2(16f, 16f);
-            dr.offsetMax = new Vector2(-16f, -16f);
-            dr.localRotation = UnityEngine.Quaternion.Euler(0f, 0f, 45f);
+            UiRuntime.Stretch(dr);
             Image diamond = diaGO.GetComponent<Image>();
-            diamond.color = UiTheme.LineSoft;
+            diamond.sprite = DiamondSprite();
+            diamond.color = UiTheme.SurfaceChip;   // the SAME colour as an unowned pipe: slot and road, one material
+            diamond.raycastTarget = false;
 
-            TextMeshProUGUI icon = Text(nodeGO.transform, "Icon", Vector2.zero, Vector2.one, IconLetter(node.Effect), UiType.Role.Section, Color.white);
-            icon.raycastTarget = false;
-
-            // Real art when the icon set has one for this effect. The medallion IS the node then: the diamond
-            // and the letter both step aside, so the icon is the button (no frame behind it).
+            // Real art when the icon set has one for this effect; the letter is built ONLY as the fallback, so a
+            // full tree does not carry 1,357 unused text meshes.
             Sprite nodeArt = trainingIcons != null ? trainingIcons.IconFor(node.Effect) : null;
             Image art = null;
-            Image nodeGlow = null;
+            TextMeshProUGUI letter = null;
 
             if (nodeArt != null)
             {
-                nodeGlow = UiRuntime.CreateIcon("Glow", nodeGO.transform);
-                nodeGlow.sprite = UiRuntime.SoftGlowSprite;
-                UiRuntime.Anchor(nodeGlow.rectTransform, new Vector2(-0.08f, -0.08f), new Vector2(1.08f, 1.08f));
-                Color glowTint = UiTheme.GoldSoft;
-                glowTint.a = 0f;
-                nodeGlow.color = glowTint;
-
                 GameObject artGO = new GameObject("Art", typeof(RectTransform), typeof(Image));
                 RectTransform artRect = artGO.GetComponent<RectTransform>();
                 artRect.SetParent(nodeGO.transform, false);
-                artRect.anchorMin = new Vector2(0.06f, 0.06f);
-                artRect.anchorMax = new Vector2(0.94f, 0.94f);
-                artRect.offsetMin = Vector2.zero;
-                artRect.offsetMax = Vector2.zero;
+                artRect.anchorMin = new Vector2(0.5f, 0.5f);
+                artRect.anchorMax = new Vector2(0.5f, 0.5f);
+                artRect.pivot = new Vector2(0.5f, 0.5f);
+                artRect.sizeDelta = new Vector2(NodeIconSize, NodeIconSize);
+                artRect.anchoredPosition = Vector2.zero;
 
                 art = artGO.GetComponent<Image>();
                 art.sprite = nodeArt;
                 art.preserveAspect = true;
-                art.raycastTarget = true;    // the medallion is the click target now
-
-                icon.enabled = false;
-                diaGO.SetActive(false);
+                art.raycastTarget = false;
+            }
+            else
+            {
+                letter = Text(nodeGO.transform, "Icon", Vector2.zero, Vector2.one, IconLetter(node.Effect),
+                    UiType.Role.Section, Color.white);
+                letter.raycastTarget = false;
             }
 
-            GameObject badgeGO = new GameObject("Badge", typeof(RectTransform), typeof(Image));
-            RectTransform br = badgeGO.GetComponent<RectTransform>();
-            br.SetParent(nodeGO.transform, false);
-            br.anchorMin = new Vector2(0.5f, 0.5f);
-            br.anchorMax = new Vector2(0.5f, 0.5f);
-            br.pivot = new Vector2(0.5f, 0.5f);
-            br.sizeDelta = new Vector2(40f, 40f);
-            br.anchoredPosition = new Vector2(40f, -40f);
-            Image badge = badgeGO.GetComponent<Image>();
-            badge.sprite = CircleSprite();
-            badge.color = UiTheme.GreenBadge;
-
-            GameObject arrowGO = new GameObject("Arrow", typeof(RectTransform), typeof(Image));
-            RectTransform ar = arrowGO.GetComponent<RectTransform>();
-            ar.SetParent(badgeGO.transform, false);
-            ar.anchorMin = new Vector2(0.5f, 0.5f);
-            ar.anchorMax = new Vector2(0.5f, 0.5f);
-            ar.sizeDelta = new Vector2(22f, 22f);
-
-            Image arrow = arrowGO.GetComponent<Image>();
-            arrow.sprite = ArrowSprite(true);
-            arrow.color = UiTheme.GreenDeep;
-            arrow.raycastTarget = false;
-
-            badgeGO.SetActive(false);
+            // The gold rim, drawn last so its edge is never covered. Hidden until the node is owned.
+            GameObject rimGO = new GameObject("Rim", typeof(RectTransform), typeof(Image));
+            RectTransform rimRect = rimGO.GetComponent<RectTransform>();
+            rimRect.SetParent(nodeGO.transform, false);
+            UiRuntime.Stretch(rimRect);
+            Image rim = rimGO.GetComponent<Image>();
+            rim.sprite = DiamondRimSprite();
+            rim.color = UiTheme.AccentBright;
+            rim.raycastTarget = false;
+            rim.enabled = false;
 
             Button button = nodeGO.AddComponent<Button>();
-            button.targetGraphic = art != null ? art : diamond;
+            button.targetGraphic = hit;
             button.transition = Selectable.Transition.None;
             TrainingNode captured = node;
             int capturedColumn = column;
             button.onClick.AddListener(() => OnNodeTap(captured, capturedColumn));
 
-            // The node keeps its diamond art but gains the shared press squash and disabled grayscale.
-            Coffee.UIEffects.UIEffect nodeEffect = nodeGO.AddComponent<Coffee.UIEffects.UIEffect>();
-            UiPlateButton nodePlate = nodeGO.AddComponent<UiPlateButton>();
-            nodePlate.Bind(nodeGO.GetComponent<RectTransform>(), art != null ? art : diamond, null, nodeEffect, button, Color.white, Color.white);
-
+            // No per-node UiPlateButton / UIEffect on purpose: 1,357 of each ticked every frame and only two of
+            // their effects were ever visible. The green plus lives once per column (BuildColumnBadges).
             treeViews.Add(new TreeView
             {
                 Node = node,
-                Diamond = diamond,
-                Plate = nodePlate,
-                Connector = connector,
-                Badge = badge,
-                Glow = nodeGlow,
+                Icon = art,
+                Rim = rim,
+                Pipe = pipe,
+                Letter = letter,
                 Rect = nr,
                 Column = column
             });
+        }
+
+        // ------------------------------------------------------------------
+        // The green plus
+        //
+        // ONE per column, moved to that column's next node. Every node used to carry its own copy, so 1,357
+        // nodes held 1,357 images of which at most four were ever visible.
+        // ------------------------------------------------------------------
+        private void BuildColumnBadges()
+        {
+            int columns = treeColumns.Count;
+            columnBadges = new Image[columns];
+
+            Sprite plusArt = UiSkin.Current.plusIcon;
+            Sprite badgeArt = plusArt != null ? plusArt : CircleSprite();
+            Color badgeTint = plusArt != null ? Color.white : UiTheme.GreenBadge;
+
+            for (int i = 0; i < columns; i++)
+            {
+                Image badge = UiRuntime.CreateIcon("NextBadge" + i, treeContent);
+                badge.sprite = badgeArt;
+                badge.color = badgeTint;
+                RectTransform badgeRect = badge.rectTransform;
+                badgeRect.anchorMin = new Vector2(0f, 1f);
+                badgeRect.anchorMax = new Vector2(0f, 1f);
+                badgeRect.pivot = new Vector2(0.5f, 0.5f);
+                badgeRect.sizeDelta = new Vector2(BadgeSize, BadgeSize);
+                badge.gameObject.SetActive(false);
+                columnBadges[i] = badge;
+            }
+        }
+
+        /// <summary>Moves each column's plus onto that column's next node. Refresh-driven - no per-frame polling.</summary>
+        private void RefreshColumnBadges(TrainingNode[] nextByColumn, Vector2[] nextPosition)
+        {
+            if (columnBadges == null || nextByColumn == null || nextPosition == null)
+            {
+                return;
+            }
+
+            int count = Mathf.Min(columnBadges.Length, nextByColumn.Length);
+
+            for (int i = 0; i < count; i++)
+            {
+                if (columnBadges[i] == null)
+                {
+                    continue;
+                }
+
+                bool hasNext = nextByColumn[i] != null;
+                columnBadges[i].gameObject.SetActive(hasNext);
+
+                if (hasNext)
+                {
+                    columnBadges[i].rectTransform.anchoredPosition =
+                        new Vector2(nextPosition[i].x + BadgeOffset, nextPosition[i].y - BadgeOffset);
+                }
+            }
         }
 
         // ------------------------------------------------------------------
@@ -599,6 +684,7 @@ namespace IdleRPG.UI
 
             TrainingService training = manager.Training;
             TrainingNode[] nextByColumn = new TrainingNode[treeColumns.Count];
+            Vector2[] nextPosition = new Vector2[treeColumns.Count];
 
             for (int i = 0; i < treeViews.Count; i++)
             {
@@ -611,6 +697,7 @@ namespace IdleRPG.UI
                     if (nextByColumn[c] == null)
                     {
                         nextByColumn[c] = view.Node;
+                        nextPosition[c] = view.Rect.anchoredPosition;
                     }
                 }
             }
@@ -622,61 +709,34 @@ namespace IdleRPG.UI
                 int c = Mathf.Clamp(view.Column, 0, treeColumns.Count - 1);
                 bool isNext = !unlocked && nextByColumn[c] == view.Node;
 
-                Color color;
+                // ONE rule: available (owned or next) is full colour, everything else is the one off-ink. The dark
+                // diamond behind it never changes, so the ICON carries the state.
+                Color iconTint = unlocked || isNext ? Color.white : UiTheme.InkOff;
 
-                if (unlocked)
+                if (view.Icon != null)
                 {
-                    color = UiTheme.GoldDeep;
-                }
-                else if (view.Node.IsDeferred)
-                {
-                    color = UiTheme.InkDark;
-                }
-                else if (isNext)
-                {
-                    color = UiTheme.InkGreyMid;
-                }
-                else
-                {
-                    color = UiTheme.LineGrey;
+                    view.Icon.color = iconTint;
                 }
 
-                if (view.Diamond != null)
+                if (view.Letter != null)
                 {
-                    view.Diamond.color = color;
+                    view.Letter.color = iconTint;   // fallback glyph, used only while there is no art
                 }
 
-                // Full-colour art while owned or next; dimmed when locked or deferred (there is no frame now).
-                Color iconTint = unlocked || isNext
-                    ? Color.white
-                    : (view.Node.IsDeferred ? UiTheme.LineSoft : UiTheme.InkGreyMid);
-
-                if (view.Plate != null)
+                if (view.Pipe != null)
                 {
-                    view.Plate.SetFaces(iconTint, iconTint);
+                    // The pipe above this node is the road ahead (dark) until this node is owned, then gold. The
+                    // same dark also fills the slot behind the icon, so slot and road read as one material.
+                    view.Pipe.color = unlocked ? UiTheme.AccentBright : UiTheme.SurfaceChip;
                 }
 
-                if (view.Badge != null)
+                if (view.Rim != null)
                 {
-                    view.Badge.gameObject.SetActive(isNext);
-                }
-
-                if (view.Glow != null)
-                {
-                    // A soft gold halo only when this node is the next one AND the player can pay for it now.
-                    bool canBuy = isNext && training.CanAffordNode(view.Node);
-                    Color glowColor = view.Glow.color;
-                    glowColor.a = canBuy ? 0.45f : 0f;
-                    view.Glow.color = glowColor;
-                }
-
-                if (view.Connector != null)
-                {
-                    view.Connector.color = unlocked
-                        ? UiTheme.GoldDim
-                        : UiTheme.LineGrey;
+                    view.Rim.enabled = unlocked;   // a purchased node wears the gold outline
                 }
             }
+
+            RefreshColumnBadges(nextByColumn, nextPosition);
 
             RefreshColumns(training);
 
@@ -788,20 +848,26 @@ namespace IdleRPG.UI
             cr.anchorMax = new Vector2(0f, 1f);
             cr.pivot = new Vector2(0f, 0.5f);
             cr.sizeDelta = new Vector2(560f, 300f);
-            card.GetComponent<Image>().color = UiTheme.Parchment;
+            card.GetComponent<Image>().color = UiTheme.SurfaceRaised;
             card.GetComponent<Image>().sprite = UiRuntime.PlateSprite;
             card.GetComponent<Image>().type = Image.Type.Sliced;
             treePopup = card;
 
             popupTitle = Text(card.transform, "Title", new Vector2(0.05f, 0.76f), new Vector2(0.95f, 0.97f),
-                string.Empty, UiType.Role.Section, UiTheme.InkDark);
+                string.Empty, UiType.Role.Section, UiTheme.Text);
             popupBody = Text(card.transform, "Body", new Vector2(0.05f, 0.52f), new Vector2(0.95f, 0.75f),
-                string.Empty, UiType.Role.Sentence, UiTheme.InkSoftDark);
+                string.Empty, UiType.Role.Sentence, UiTheme.InkMedium);
             popupBuy = Btn(card.transform, "Buy", new Vector2(0.12f, 0.04f), new Vector2(0.88f, 0.52f), "Buy",
                 UiTheme.Orange, UiType.Role.Section, BuyPopup);
 
-            popupCoin = MakeCardIcon(popupBuy.transform, CircleSprite(), UiTheme.GoldDeep);
-            popupStar = MakeCardIcon(popupBuy.transform, StarSprite(), UiTheme.Purple);
+            // The skin's real currency art (a drawn circle and star stay only as the fallback).
+            Sprite goldArt = UiSkin.Current.goldIcon;
+            Sprite tokenArt = UiSkin.Current.tokenIcon;
+
+            popupCoin = MakeCardIcon(popupBuy.transform, goldArt != null ? goldArt : CircleSprite(),
+                goldArt != null ? Color.white : UiTheme.GoldDeep);
+            popupStar = MakeCardIcon(popupBuy.transform, tokenArt != null ? tokenArt : StarSprite(),
+                tokenArt != null ? Color.white : UiTheme.Purple);
             popupStar.gameObject.SetActive(false);
 
             treePopup.SetActive(false);
@@ -821,6 +887,7 @@ namespace IdleRPG.UI
             Image image = go.GetComponent<Image>();
             image.sprite = sprite;
             image.color = color;
+            image.preserveAspect = true;   // real currency art is taller than wide
             image.raycastTarget = false;
             return image;
         }
@@ -855,11 +922,23 @@ namespace IdleRPG.UI
 
             if (nodeRect != null)
             {
-                bool toRight = column <= 1;   // the two left columns open to the right, the two right ones to the left
+                // The card opens BESIDE the node and away from the nearest viewport edge, so the scroll mask never
+                // cuts it: the two left columns open right, the two right ones open left, and a node in the upper
+                // part of the view opens downwards.
+                bool toRight = column <= 1;
                 Vector2 p = nodeRect.anchoredPosition;
-                float gap = NodeSize * 0.5f + 18f;
-                card.pivot = toRight ? new Vector2(0f, 0.5f) : new Vector2(1f, 0.5f);
-                card.anchoredPosition = new Vector2(p.x + (toRight ? gap : -gap), p.y);
+                float gap = NodeSize * 0.5f + UiSpace.Space16;
+
+                float viewHeight = treeScroll != null && treeScroll.viewport != null
+                    ? treeScroll.viewport.rect.height
+                    : 0f;
+                float distanceFromViewTop = -p.y - (treeContent != null ? treeContent.anchoredPosition.y : 0f);
+                bool openDown = viewHeight > 0f && distanceFromViewTop < viewHeight * 0.45f;
+
+                card.pivot = new Vector2(toRight ? 0f : 1f, openDown ? 1f : 0f);
+                card.anchoredPosition = new Vector2(
+                    p.x + (toRight ? gap : -gap),
+                    p.y + (openDown ? -gap : gap));
             }
 
             treePopup.transform.SetAsLastSibling();
@@ -1092,8 +1171,72 @@ namespace IdleRPG.UI
         // ------------------------------------------------------------------
         private static Sprite coinSprite;
         private static Sprite starSprite;
-        private static Sprite arrowUpSprite;
         private static Sprite arrowDownSprite;
+        private static Sprite diamondSprite;
+        private static Sprite diamondRimSprite;
+
+        /// <summary>
+        /// The diamond every icon sits on: four STRAIGHT edges (|u| + |v| = 1), filled, drawn once and cached.
+        ///
+        /// The sharp shape also sets the icon's ceiling - a square inside a diamond can be at most HALF the
+        /// diamond's width, because its corner lands on the diagonal. The node and the icon are sized together so
+        /// the picture always fits inside.
+        /// </summary>
+        private static Sprite DiamondSprite()
+        {
+            if (diamondSprite == null)
+            {
+                diamondSprite = BuildDiamond("UiDiamond", filled: true);
+            }
+
+            return diamondSprite;
+        }
+
+        /// <summary>The same diamond as an outline: the gold rim a purchased node wears.</summary>
+        private static Sprite DiamondRimSprite()
+        {
+            if (diamondRimSprite == null)
+            {
+                diamondRimSprite = BuildDiamond("UiDiamondRim", filled: false);
+            }
+
+            return diamondRimSprite;
+        }
+
+        /// <summary>One cached texture for both shapes, so the rim always sits exactly on the fill's edge.</summary>
+        private static Sprite BuildDiamond(string name, bool filled)
+        {
+            const int size = 128;
+            float centre = (size - 1) * 0.5f;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float u = Mathf.Abs((x - centre) / centre);
+                    float v = Mathf.Abs((y - centre) / centre);
+                    float edge = 1f - (u + v);          // 1 at the centre, 0 on the edge
+
+                    // One texel is 2/size in this scale; the factor keeps the feather one texel wide.
+                    float alpha = Mathf.Clamp01(edge * (size * 0.5f));
+
+                    if (!filled)
+                    {
+                        alpha -= Mathf.Clamp01((edge - RimThickness) * (size * 0.5f));
+                    }
+
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
+                }
+            }
+
+            texture.Apply();
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
+            sprite.name = name;
+            return sprite;
+        }
 
         private static Sprite CircleSprite()
         {
@@ -1168,21 +1311,17 @@ namespace IdleRPG.UI
             return starSprite;
         }
         /// <summary>A drawn triangle (the font has no arrow glyph, so a text arrow renders as a box).</summary>
-        private static Sprite ArrowSprite(bool up)
+        /// <summary>The jump-to-bottom arrow, drawn once and cached (the font has no arrow glyph).</summary>
+        private static Sprite ArrowSprite()
         {
-            if (up && arrowUpSprite != null)
-            {
-                return arrowUpSprite;
-            }
-
-            if (!up && arrowDownSprite != null)
+            if (arrowDownSprite != null)
             {
                 return arrowDownSprite;
             }
 
             const int size = 64;
-            float baseY = up ? size * 0.20f : size * 0.80f;
-            float apexY = up ? size * 0.84f : size * 0.16f;
+            float baseY = size * 0.80f;
+            float apexY = size * 0.16f;
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Color clear = Color.clear;
 
@@ -1199,18 +1338,9 @@ namespace IdleRPG.UI
             }
 
             texture.Apply();
-            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
-
-            if (up)
-            {
-                arrowUpSprite = sprite;
-            }
-            else
-            {
-                arrowDownSprite = sprite;
-            }
-
-            return sprite;
+            arrowDownSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
+            arrowDownSprite.name = "UiArrowDown";
+            return arrowDownSprite;
         }
 
         /// <summary>A square icon button (no label): used for the jump-to-bottom arrow.</summary>
@@ -1259,7 +1389,7 @@ namespace IdleRPG.UI
             bar.raycastTarget = false;
 
             TextMeshProUGUI label = Text(barGO.transform, "Label", Vector2.zero, Vector2.one,
-                "LEVEL " + levelNumber, UiType.Role.Small, UiTheme.PanelDeep);
+                "LEVEL " + levelNumber, UiType.Role.Small, UiTheme.InkOnGold);
             label.raycastTarget = false;
         }
 
