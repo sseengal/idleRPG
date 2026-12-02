@@ -25,21 +25,22 @@ namespace IdleRPG.UI
 
         // ---- Node furniture (canvas units at the 1080 reference) ----
         // A square icon inside a TRUE diamond can be at most HALF the diamond's width: its corner sits on the
-        // diagonal. Four columns are 259 apart, so 240 is the widest diamond, and 120 the largest icon it holds.
-        private const float NodeIconSize = 120f;    // the icon inside the diamond
+        // diagonal. The diamond itself is measured from the page width (MeasureColumns), so both follow it.
+        private const float NodeRowGap = UiSpace.Space64 + UiSpace.Space32;   // vertical air: room for the pipe to read
         private const float PipeWidth = 32f;        // the link between two nodes
         private const float BadgeSize = 48f;        // the green plus
-        private const float BadgeOffset = 72f;      // bottom-right of the node centre, on the diamond's edge
         private const float RimThickness = 0.06f;   // the gold rim, as a fraction of the diamond's half-width
+
+        private float nodeIconSize = 120f;          // half the diamond: the largest square that stays inside
 
         // ---- Pinned column header ----
         private const float HeaderPortraitBox = 120f;   // the drawn HEIGHT every picture shares
         private const float HeaderCellWidth = 230f;
         private const float HeaderPartyCellWidth = 252f;
 
-        /// <summary>The header cell: one inset, the picture, one gap, the name line, one inset.</summary>
+        /// <summary>The header cell: one breathing inset, the picture, one gap, the name line, one inset.</summary>
         private static float HeaderCellHeight =>
-            2f * UiSpace.Space4 + HeaderPortraitBox + UiSpace.Space4 + UiType.LineHeight(UiType.Role.Small);
+            2f * UiSpace.Space16 + HeaderPortraitBox + UiSpace.Space4 + UiType.LineHeight(UiType.Role.Small);
 
         private int treeHeroRows;
         private int treeLevelCount;
@@ -103,16 +104,18 @@ namespace IdleRPG.UI
             GameObject panel = new GameObject("TrainingPanel", typeof(RectTransform), typeof(Image));
             RectTransform pr = panel.GetComponent<RectTransform>();
             PageBand(pr);
+            // The page draws NOTHING (owner, 2026-12-02): the strip, the diamonds and the wash sit on the lobby
+            // page itself, like the battle page's chrome. The image stays, trace-coloured, so a stray tap on the
+            // page never falls through to the lobby centre underneath it.
             Image panelImage = panel.GetComponent<Image>();
-            panelImage.color = UiTheme.PageSunken;
-            panelImage.sprite = UiRuntime.PlateSprite;
-            panelImage.type = Image.Type.Sliced;
+            panelImage.color = UiTheme.VeilTrace;
             trainingPanel = panel;
 
             // The header band is ONE cell plus its air, in canvas units - so the gap between the tiles and the
             // first row stays the same on every screen instead of being a fraction that grows on a tall phone.
             Canvas.ForceUpdateCanvases();
             float panelHeight = pr.rect.height;
+            MeasureColumns(pr.rect.width);
             treeHeaderFraction = panelHeight > HeaderCellHeight
                 ? Mathf.Clamp01(1f - HeaderCellHeight / panelHeight)
                 : TreeHeaderFraction;
@@ -191,7 +194,7 @@ namespace IdleRPG.UI
             treeContent.sizeDelta = new Vector2(0f, treeContentHeight);
             treeScroll.content = treeContent;
 
-            int heroColumns = Mathf.Min(3, ColumnX.Length - 1);
+            int heroColumns = Mathf.Min(3, columnX.Length - 1);
             treeColumns.Clear();
 
             for (int i = 0; i < heroColumns; i++)
@@ -265,7 +268,7 @@ namespace IdleRPG.UI
 
                         float centerY = NodeYFromTop(node.Order);
                         float connector = node.Order < treeHeroRows - 1 ? ConnectorLength(node.Order, node.Order + 1) : 0f;
-                        MakeNode(node, ColumnX[c], centerY, c, connector);
+                        MakeNode(node, columnX[c], centerY, c, connector);
                     }
                 }
 
@@ -280,7 +283,7 @@ namespace IdleRPG.UI
 
                     float partyY = NodeYFromTop(gate);
                     float partyConnector = i + 1 < partyNodes.Count ? ConnectorLength(gate, nextGate) : 0f;
-                    MakeNode(partyNodes[i], ColumnX[partyColumn], partyY, partyColumn, partyConnector);
+                    MakeNode(partyNodes[i], columnX[partyColumn], partyY, partyColumn, partyConnector);
                 }
             }
 
@@ -304,6 +307,33 @@ namespace IdleRPG.UI
 
             BuildPopup(treeContent);
             trainingPanel.SetActive(false);
+        }
+
+        /// <summary>
+        /// Sizes the four columns from the page: a fixed side pad, a fixed gap, and the diamond that fits what is
+        /// left. This is what keeps the outer diamonds inside the page on every safe area - the old hard-coded
+        /// centres were tuned for a full 1080 canvas and spilled off the edge once the page gained its margins.
+        ///
+        /// ELI5: measure the shelf, divide it into four slots, and let a diamond fill each slot minus the air
+        /// between them. They can never clip again.
+        /// </summary>
+        private void MeasureColumns(float pageWidth)
+        {
+            const float sidePad = UiSpace.Space16;
+            const float gap = UiSpace.Space16;
+            int columns = columnX.Length;
+
+            float available = pageWidth - 2f * sidePad - (columns - 1) * gap;
+            nodeSize = Mathf.Clamp(available / columns, 96f, MaxNodeSize);
+            nodeIconSize = nodeSize * 0.5f;
+
+            for (int i = 0; i < columns; i++)
+            {
+                columnX[i] = sidePad + nodeSize * 0.5f + i * (nodeSize + gap);
+            }
+
+            treeTopPad = nodeSize * 0.5f;
+            treeRowH = nodeSize + NodeRowGap;
         }
 
         /// <summary>Distance from the content top to the centre of the node at <paramref name="order"/>.</summary>
@@ -358,14 +388,14 @@ namespace IdleRPG.UI
             sr.offsetMin = Vector2.zero;
             sr.offsetMax = Vector2.zero;
 
-            int heroColumns = Mathf.Min(3, ColumnX.Length - 1);
+            int heroColumns = Mathf.Min(3, columnX.Length - 1);
 
             for (int i = 0; i < heroColumns; i++)
             {
                 BuildHeroHeader(band.transform, i, HeroForColumn(i));
             }
 
-            BuildPartyHeader(band.transform, ColumnX.Length - 1);
+            BuildPartyHeader(band.transform, columnX.Length - 1);
         }
 
         private void BuildHeroHeader(Transform parent, int column, HeroData hero)
@@ -396,7 +426,7 @@ namespace IdleRPG.UI
             cr.anchorMax = new Vector2(0f, 0.5f);
             cr.pivot = new Vector2(0.5f, 0.5f);
             cr.sizeDelta = new Vector2(width, HeaderCellHeight);
-            cr.anchoredPosition = new Vector2(ColumnX[column], 0f);
+            cr.anchoredPosition = new Vector2(columnX[column], 0f);
 
             Image hit = cell.GetComponent<Image>();
             hit.color = UiTheme.VeilTrace;   // no plate: the picture and the name sit on the page itself
@@ -424,8 +454,8 @@ namespace IdleRPG.UI
             prt.anchorMin = new Vector2(0.5f, 1f);
             prt.anchorMax = new Vector2(0.5f, 1f);
             prt.pivot = new Vector2(0.5f, 1f);
-            prt.anchoredPosition = new Vector2(0f, -UiSpace.Space4);
-            prt.sizeDelta = PosterSize(art, cellWidth - 2f * UiSpace.Space4);
+            prt.anchoredPosition = new Vector2(0f, -UiSpace.Space16);
+            prt.sizeDelta = PosterSize(art, cellWidth - 2f * UiSpace.Space16);
 
             Image portrait = portraitGO.GetComponent<Image>();
             portrait.sprite = art;
@@ -446,8 +476,8 @@ namespace IdleRPG.UI
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
-            rt.offsetMin = new Vector2(UiSpace.Space4, UiSpace.Space4);
-            rt.offsetMax = new Vector2(-UiSpace.Space4, UiSpace.Space4 + UiType.LineHeight(UiType.Role.Small));
+            rt.offsetMin = new Vector2(UiSpace.Space4, UiSpace.Space16);
+            rt.offsetMax = new Vector2(-UiSpace.Space4, UiSpace.Space16 + UiType.LineHeight(UiType.Role.Small));
         }
 
         /// <summary>
@@ -536,7 +566,7 @@ namespace IdleRPG.UI
             nr.anchorMin = new Vector2(0f, 1f);
             nr.anchorMax = new Vector2(0f, 1f);
             nr.pivot = new Vector2(0.5f, 0.5f);
-            nr.sizeDelta = new Vector2(NodeSize, NodeSize);
+            nr.sizeDelta = new Vector2(nodeSize, nodeSize);
             nr.anchoredPosition = new Vector2(xPx, -centerY);
 
             // The whole node takes the tap. The pad is a trace-coloured image (invisible to the eye, still a
@@ -573,7 +603,7 @@ namespace IdleRPG.UI
                 artRect.anchorMin = new Vector2(0.5f, 0.5f);
                 artRect.anchorMax = new Vector2(0.5f, 0.5f);
                 artRect.pivot = new Vector2(0.5f, 0.5f);
-                artRect.sizeDelta = new Vector2(NodeIconSize, NodeIconSize);
+                artRect.sizeDelta = new Vector2(nodeIconSize, nodeIconSize);
                 artRect.anchoredPosition = Vector2.zero;
 
                 art = artGO.GetComponent<Image>();
@@ -672,8 +702,9 @@ namespace IdleRPG.UI
 
                 if (hasNext)
                 {
+                    float offset = nodeSize * 0.3f;   // the diamond's lower-right edge, at 45 degrees
                     columnBadges[i].rectTransform.anchoredPosition =
-                        new Vector2(nextPosition[i].x + BadgeOffset, nextPosition[i].y - BadgeOffset);
+                        new Vector2(nextPosition[i].x + offset, nextPosition[i].y - offset);
                 }
             }
         }
@@ -936,7 +967,7 @@ namespace IdleRPG.UI
                 // the two right ones. It never flips, so it cannot appear to jump around while you scroll.
                 bool toRight = column <= 1;
                 Vector2 p = nodeRect.anchoredPosition;
-                float gap = NodeSize * 0.5f + UiSpace.Space16;
+                float gap = nodeSize * 0.5f + UiSpace.Space16;
 
                 card.pivot = new Vector2(toRight ? 0f : 1f, 0.5f);
                 card.anchoredPosition = new Vector2(p.x + (toRight ? gap : -gap), p.y);

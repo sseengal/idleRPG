@@ -88,19 +88,24 @@ Training's flat bonuses are added **after** the perk multiplier chain, so perks 
      ◆            ◆           ◆             ◆
 ```
 
-- **Four columns** at x = 129 / 388 / 648 / 907 (canvas units). Nodes are **240 x 240** on **330** unit rows,
-  laid out **bottom-up**: `order 0` sits at the very bottom, so the page opens scrolled to the bottom and the
-  player climbs by scrolling up.
+- **Four columns, measured from the page** (2026-12-02). `MeasureColumns` divides the real page width: `Space16`
+  side pad, `Space16` gap, and `diamond = min(240, (page - 2*pad - 3*gap) / 4)`. At the 1080 reference that is a
+  **234** diamond at centres 133 / 383 / 633 / 883 - 16 units of air at both ends and between diamonds, so the
+  outer diamonds can never clip, whatever the safe area. Rows are `diamond + 96` apart (330 at the reference),
+  laid out **bottom-up**: `order 0` sits at the very bottom, so the page opens scrolled to the bottom.
 - **Pinned branch cells** (they never scroll away) name the owner: the hero's real idle picture with the name
   **directly underneath**, and a Party cell that wears the **same three-hero picture as the bottom Party tab**,
   with `Party` under it. They wear **NO plate**: picture and name sit straight on the page, and an invisible tap
   area keeps "tap a cell to jump to its frontier". Every picture is drawn at ONE shared **height** (120), so the
-  four columns line up; each width follows its own art aspect. Spacing is `Space4` inset, picture, `Space4`,
-  name line, `Space4` - the cell height is derived from those tokens, not typed.
+  four columns line up; each width follows its own art aspect. Spacing is `Space16` inset, picture, `Space4`,
+  name line, `Space16` - the cell height is derived from those tokens, not typed.
 - **A node is a slot, not a floating picture.** Each icon sits on a **diamond with four straight edges**
-  (`DiamondSprite`, drawn in code) that fills the 240 node. The icon is 120, so it stays inside - and that is the
-  hard ceiling: a square inside a true diamond can be at most HALF the diamond's width, because its corner sits
-  on the diagonal. A bigger icon would need a wider diamond, and four columns are 259 apart.
+  (`DiamondSprite`, drawn in code) that fills the node. The icon is `diamond / 2`, so it stays inside - and that
+  is the hard ceiling: a square inside a true diamond can be at most HALF the diamond's width, because its
+  corner sits on the diagonal.
+- **The page draws nothing** (2026-12-02). The strip, the diamonds and the wash sit on the lobby page itself,
+  exactly like the battle page's chrome; the panel keeps only a trace-coloured image, so a stray tap cannot fall
+  through to the lobby centre. That centre (chapter card + START) is hidden while a page is open.
 - **The slot and the unowned pipe are the SAME colour** (`SurfaceChip`), so slot and road read as one material.
 - **States**: purchased = a **thick gold rim** (`DiamondRimSprite`, outline only, 0.06 of the half-width) and a
   gold pipe below; next = no rim plus the header's green plus (`UiSkin.plusIcon`) on the diamond's corner;

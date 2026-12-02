@@ -23,6 +23,10 @@ namespace IdleRPG.UI
         // so the content moves instead of hiding under them.
         private RectTransform lobbySafe;
 
+        // The chapter card + START. Pages draw NO plate of their own, so this has to step aside while a page is
+        // open, or the card would show through the page.
+        private RectTransform lobbyCentre;
+
         // ---- The lobby centre (chapter kicker, wordmark, card, START) ----
         // Sizes are fixed canvas units at the 1080 reference, so the block looks the same on every phone and only the
         // air above and below it grows. The two art aspects keep their pictures un-letterboxed.
@@ -97,9 +101,12 @@ namespace IdleRPG.UI
         private float treeContentHeight;
         private float treeRowH = 330f;
         private float treeTopPad = 120f;
-        private const float NodeSize = 240f;
+        private float nodeSize = 240f;
+        private const float MaxNodeSize = 240f;   // four columns stop growing past this, whatever the page width
         private const float TreeHeaderFraction = 0.86f;   // fallback; the real band is measured from the cells
-        private static readonly float[] ColumnX = { 129f, 388f, 648f, 907f };
+
+        /// <summary>Column centres, measured from the page's left edge at build time (see MeasureColumns).</summary>
+        private float[] columnX = { 129f, 388f, 648f, 907f };
 
         private readonly System.Collections.Generic.List<TreeView> treeViews =
             new System.Collections.Generic.List<TreeView>();
@@ -254,6 +261,7 @@ namespace IdleRPG.UI
             float gap = Mathf.Max(0f, (available - blockH) * 0.5f);
 
             RectTransform block = Rect("LobbyCentre", safe, new Vector2(0f, 1f), new Vector2(1f, 1f));
+            lobbyCentre = block;
             block.pivot = new Vector2(0.5f, 1f);
             block.sizeDelta = new Vector2(0f, blockH);
             block.anchoredPosition = new Vector2(0f, -(UiSpace.HeaderBandHeight + gap));
@@ -354,6 +362,7 @@ namespace IdleRPG.UI
             HideParty();
             HidePerks();
             HideShop();
+            SetLobbyCentreVisible(true);
 
             AttachSharedHeader();
             HighlightNav("BATTLE");
@@ -414,6 +423,10 @@ namespace IdleRPG.UI
             HidePerks();
             HideShop();
 
+            // The centre belongs to the BATTLE tab only. A page has no plate behind it, so the chapter card and
+            // START must step aside instead of showing through.
+            SetLobbyCentreVisible(tab == "BATTLE");
+
             switch (tab)
             {
                 case "SHOP":
@@ -442,6 +455,15 @@ namespace IdleRPG.UI
                     return;
             }
 
+        }
+
+        /// <summary>Shows or hides the lobby's centre (chapter card + START). Pages have no plate of their own.</summary>
+        private void SetLobbyCentreVisible(bool visible)
+        {
+            if (lobbyCentre != null && lobbyCentre.gameObject.activeSelf != visible)
+            {
+                lobbyCentre.gameObject.SetActive(visible);
+            }
         }
 
         private void HighlightNav(string tab)
