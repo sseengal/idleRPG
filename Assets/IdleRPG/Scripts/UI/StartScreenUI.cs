@@ -87,7 +87,6 @@ namespace IdleRPG.UI
 
         // ---- The lobby page band (one place, shared by every page panel) ----
         // The page stops ABOVE the nav bar (0.03-0.14) so nothing on a page can ever sit under a tab.
-        private const float PageTop = 0.885f;
         private const float PageBottom = 0.15f;
 
         // ---- Training tree (implementation lives in StartScreenUI.Training.cs) ----

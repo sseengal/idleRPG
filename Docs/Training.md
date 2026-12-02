@@ -91,19 +91,21 @@ Training's flat bonuses are added **after** the perk multiplier chain, so perks 
 - **Four columns** at x = 129 / 388 / 648 / 907 (canvas units). Nodes are **240 x 240** on **330** unit rows,
   laid out **bottom-up**: `order 0` sits at the very bottom, so the page opens scrolled to the bottom and the
   player climbs by scrolling up.
-- **Pinned branch tiles** (they never scroll away) name the owner: the hero's real idle picture with the name
-  **directly underneath**, and a Party tile that wears the **same three-hero picture as the bottom Party tab**,
-  with `Party` under it. There is **no shared strip**: each branch has its own tile, drawn with the **same plate
-  art the top bar's currency chips use** (`UiSkin.headerTileSprite`, 2x scale). Every picture is drawn at ONE
-  shared **height** (120), so the four columns line up; each width follows its own art aspect.
+- **Pinned branch cells** (they never scroll away) name the owner: the hero's real idle picture with the name
+  **directly underneath**, and a Party cell that wears the **same three-hero picture as the bottom Party tab**,
+  with `Party` under it. They wear **NO plate**: picture and name sit straight on the page, and an invisible tap
+  area keeps "tap a cell to jump to its frontier". Every picture is drawn at ONE shared **height** (120), so the
+  four columns line up; each width follows its own art aspect. Spacing is `Space4` inset, picture, `Space4`,
+  name line, `Space4` - the cell height is derived from those tokens, not typed.
 - **A node is a slot, not a floating picture.** Each icon sits on a **diamond with four straight edges**
   (`DiamondSprite`, drawn in code) that fills the 240 node. The icon is 120, so it stays inside - and that is the
   hard ceiling: a square inside a true diamond can be at most HALF the diamond's width, because its corner sits
   on the diagonal. A bigger icon would need a wider diamond, and four columns are 259 apart.
 - **The slot and the unowned pipe are the SAME colour** (`SurfaceChip`), so slot and road read as one material.
-- **States**: purchased = a **gold rim** (`DiamondRimSprite`, outline only) and a gold pipe below; next = no rim
-  plus the header's green plus (`UiSkin.plusIcon`) on the diamond's corner; locked = neither. The icon carries
-  the tone (white when available, `InkOff` otherwise). There is **no halo** - the plus is the one buy mark.
+- **States**: purchased = a **thick gold rim** (`DiamondRimSprite`, outline only, 0.06 of the half-width) and a
+  gold pipe below; next = no rim plus the header's green plus (`UiSkin.plusIcon`) on the diamond's corner;
+  locked = neither. The icon carries the tone (white when available, `InkOff` otherwise). There is **no halo** -
+  the plus is the one buy mark.
 - **A pipe is ONE image** whose colour carries the state: `SurfaceChip` (the road ahead) until that node is
   owned, `AccentBright` gold after. One object per pipe, not three.
 - **One plus per column**, moved onto that column's next node on every refresh - it is not per node.
@@ -123,10 +125,10 @@ Training's flat bonuses are added **after** the perk multiplier chain, so perks 
 
   The diamond's fill never changes colour - the gold rim, the gold pipes and the icon tone carry the state.
 - **Tap a node -> a card opens beside it** (right of the node in the two left columns, left of it in the two right
-  ones) and **away from the nearest viewport edge** - a node in the upper part of the view opens the card
-  downwards, so the scroll mask never cuts it. Not a modal: no backdrop, no dimming, and it scrolls with the
-  node. Tapping the same node closes it, and a tap anywhere off the nodes closes it too - a transparent catcher
-  sits behind the nodes, so drags still scroll.
+  ones), **centred on the node's row**. It never flips sides: after the card's own size is known it is **clamped
+  inside the scroll view**, so the mask can never cut it and it cannot appear to jump around while you scroll.
+  Not a modal: no backdrop, no dimming, and it scrolls with the node. Tapping the same node closes it, and a tap
+  anywhere off the nodes closes it too - a transparent catcher sits behind the nodes, so drags still scroll.
 - **Card rules, in this order** - the first match wins:
 
 | State | Body line | Button |
@@ -154,16 +156,19 @@ Training's flat bonuses are added **after** the perk multiplier chain, so perks 
   (`NodesPerLevel x rowH + LevelGap` = 1,972 units) above the bottom, so a small flick never pops it up. It
   refreshes from `ScrollRect.onValueChanged` and after every jump.
 
-**Page band and the nav bar.** The page box is `PageTop` 0.885 / `PageBottom` 0.15 in `StartScreenUI`, shared with
-the PARTY and PERKS pages, so every page stops ABOVE the nav bar (0.03-0.14). The nav bar lives in its own safe
-layer (`NavSafeArea`) that is raised above the pages - a page or its popup card can no longer cover a tab.
+**Page band and the nav bar.** `PageBand()` in `StartScreenUI` is the one page box: inside the lobby's **safe
+box**, `PageMargin` (32) from each side, starting exactly `HeaderBandHeight` (128 = PageMargin + bar + SectionGap)
+under the safe top - so the only air under the currency bar is the SectionGap that band already contains, and the
+old dead strip is gone - and stopping at `PageBottom` 0.15, above the nav bar (0.03-0.14). The nav bar lives in
+its own safe layer (`NavSafeArea`) that is raised above the pages, so a page or its popup card can never cover a
+tab.
 
 **Object budget (measured on the live page, 2026-12-02).** 1,357 nodes used to build **13,738 transforms,
 9,588 images, 1,439 labels and 1,362 per-frame `UiPlateButton.Update()` calls**. The cheap cuts (one-image pipes,
 one plus per column, fallback letters built only when needed, no per-node button component) bring it to
-**8,320 transforms, 6,879 images, 82 labels and 5 updates** - the rim adds one small image per node back, and
-the page is still 40% lighter than it was. The first open still builds in one pass - known defect R12 - and a
-sliced build remains the real fix for that freeze.
+**8,320 transforms, 6,879 images, 82 labels and 5 node updates** - the gold rim adds one small image per node
+back, and the page is still ~40% lighter than it was. The first open still builds in one pass - known defect
+R12 - and a sliced build remains the real fix for that freeze.
 
 ### 5a. Type and touch (no hand-written sizes)
 

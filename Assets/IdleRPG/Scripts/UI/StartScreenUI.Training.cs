@@ -30,16 +30,16 @@ namespace IdleRPG.UI
         private const float PipeWidth = 32f;        // the link between two nodes
         private const float BadgeSize = 48f;        // the green plus
         private const float BadgeOffset = 72f;      // bottom-right of the node centre, on the diamond's edge
-        private const float RimThickness = 0.035f;  // the gold rim, as a fraction of the diamond's half-width
+        private const float RimThickness = 0.06f;   // the gold rim, as a fraction of the diamond's half-width
 
         // ---- Pinned column header ----
         private const float HeaderPortraitBox = 120f;   // the drawn HEIGHT every picture shares
         private const float HeaderCellWidth = 230f;
         private const float HeaderPartyCellWidth = 252f;
 
-        /// <summary>The header tile: one inset, the picture, one gap, the name line, one inset.</summary>
+        /// <summary>The header cell: one inset, the picture, one gap, the name line, one inset.</summary>
         private static float HeaderCellHeight =>
-            2f * UiSpace.Space8 + HeaderPortraitBox + UiSpace.Space4 + UiType.LineHeight(UiType.Role.Small);
+            2f * UiSpace.Space4 + HeaderPortraitBox + UiSpace.Space4 + UiType.LineHeight(UiType.Role.Small);
 
         private int treeHeroRows;
         private int treeLevelCount;
@@ -69,6 +69,20 @@ namespace IdleRPG.UI
 
             RefreshTree();
             ScrollTreeToBottom();
+
+            // The safe-area fitter and the layout group can resize the page one frame AFTER this call, which makes
+            // the ScrollRect clamp its content. Re-apply once, on the next frame, so the tree really opens at its end.
+            StartCoroutine(ScrollToBottomNextFrame());
+        }
+
+        private System.Collections.IEnumerator ScrollToBottomNextFrame()
+        {
+            yield return null;
+
+            if (trainingPanel != null && trainingPanel.activeInHierarchy)
+            {
+                ScrollTreeToBottom();
+            }
         }
 
         private void HideTraining()
@@ -88,12 +102,7 @@ namespace IdleRPG.UI
 
             GameObject panel = new GameObject("TrainingPanel", typeof(RectTransform), typeof(Image));
             RectTransform pr = panel.GetComponent<RectTransform>();
-            pr.SetParent(lobby.transform, false);
-            // One page band for every lobby page (see StartScreenUI.PageTop / PageBottom).
-            pr.anchorMin = new Vector2(0.02f, PageBottom);
-            pr.anchorMax = new Vector2(0.98f, PageTop);
-            pr.offsetMin = Vector2.zero;
-            pr.offsetMax = Vector2.zero;
+            PageBand(pr);
             Image panelImage = panel.GetComponent<Image>();
             panelImage.color = UiTheme.PageSunken;
             panelImage.sprite = UiRuntime.PlateSprite;
@@ -105,7 +114,7 @@ namespace IdleRPG.UI
             Canvas.ForceUpdateCanvases();
             float panelHeight = pr.rect.height;
             treeHeaderFraction = panelHeight > HeaderCellHeight
-                ? Mathf.Clamp01(1f - (HeaderCellHeight + 2f * UiSpace.Space4) / panelHeight)
+                ? Mathf.Clamp01(1f - HeaderCellHeight / panelHeight)
                 : TreeHeaderFraction;
 
             BuildColumnHeaders(panel.transform);
@@ -327,9 +336,11 @@ namespace IdleRPG.UI
 
             Canvas.ForceUpdateCanvases();
 
-            float viewH = treeScroll.viewport != null ? treeScroll.viewport.rect.height : 0f;
-            treeContent.anchoredPosition = new Vector2(0f, Mathf.Max(0f, treeContentHeight - viewH));
+            // Use the ScrollRect's own coordinate (0 = bottom) instead of writing the content's position: a layout
+            // pass that lands after this call (the safe-area fitter, a page resize) would otherwise snap the tree
+            // back to the top.
             treeScroll.StopMovement();
+            treeScroll.verticalNormalizedPosition = 0f;
             RefreshScrollButton();
         }
 
@@ -359,7 +370,7 @@ namespace IdleRPG.UI
 
         private void BuildHeroHeader(Transform parent, int column, HeroData hero)
         {
-            Transform cell = BuildHeaderTile(parent, "HeroColumn" + column, column, HeaderCellWidth);
+            Transform cell = BuildHeaderCell(parent, "HeroColumn" + column, column, HeaderCellWidth);
             BuildHeaderPicture(cell, UiParts.HeroPoster(hero), HeaderCellWidth);   // the real idle frame
             BuildHeaderName(cell, hero != null ? hero.HeroName : "Empty");
         }
@@ -367,16 +378,16 @@ namespace IdleRPG.UI
         private void BuildPartyHeader(Transform parent, int column)
         {
             // Same tile and same picture rule as the heroes: the three-hero painting the bottom Party tab wears.
-            Transform cell = BuildHeaderTile(parent, "PartyColumn", column, HeaderPartyCellWidth);
+            Transform cell = BuildHeaderCell(parent, "PartyColumn", column, HeaderPartyCellWidth);
             BuildHeaderPicture(cell, tabPartyIcon, HeaderPartyCellWidth);
             BuildHeaderName(cell, "Party");
         }
 
         /// <summary>
-        /// One branch tile: the SAME plate the top bar's currencies wear, so a page tile and a header chip are one
-        /// drawing. Tapping it jumps that column to its frontier.
+        /// One branch cell: NO plate - the picture and the name sit straight on the page. The image stays as a
+        /// trace-coloured tap area, so the whole cell still jumps its column to the frontier.
         /// </summary>
-        private Transform BuildHeaderTile(Transform parent, string name, int column, float width)
+        private Transform BuildHeaderCell(Transform parent, string name, int column, float width)
         {
             GameObject cell = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             RectTransform cr = cell.GetComponent<RectTransform>();
@@ -387,22 +398,19 @@ namespace IdleRPG.UI
             cr.sizeDelta = new Vector2(width, HeaderCellHeight);
             cr.anchoredPosition = new Vector2(ColumnX[column], 0f);
 
-            UiSkin skin = UiSkin.Current;
-            Image tile = cell.GetComponent<Image>();
-            tile.sprite = skin.headerTileSprite != null ? skin.headerTileSprite : UiRuntime.PlateSprite;
-            tile.type = Image.Type.Sliced;
-            tile.pixelsPerUnitMultiplier = skin.headerTileScale;
-            tile.color = Color.white;
+            Image hit = cell.GetComponent<Image>();
+            hit.color = UiTheme.VeilTrace;   // no plate: the picture and the name sit on the page itself
+            hit.raycastTarget = true;
 
             Button button = cell.GetComponent<Button>();
-            button.targetGraphic = tile;
+            button.targetGraphic = hit;
             button.transition = Selectable.Transition.None;
             int captured = column;
             button.onClick.AddListener(() => ScrollToColumn(captured));
 
             Coffee.UIEffects.UIEffect effect = cell.AddComponent<Coffee.UIEffects.UIEffect>();
             UiPlateButton plate = cell.AddComponent<UiPlateButton>();
-            plate.Bind(cr, tile, null, effect, button, Color.white, Color.white);
+            plate.Bind(cr, hit, null, effect, button, UiTheme.VeilTrace, UiTheme.VeilTrace);
 
             return cell.transform;
         }
@@ -416,8 +424,8 @@ namespace IdleRPG.UI
             prt.anchorMin = new Vector2(0.5f, 1f);
             prt.anchorMax = new Vector2(0.5f, 1f);
             prt.pivot = new Vector2(0.5f, 1f);
-            prt.anchoredPosition = new Vector2(0f, -UiSpace.Space8);
-            prt.sizeDelta = PosterSize(art, cellWidth - 2f * UiSpace.Space8);
+            prt.anchoredPosition = new Vector2(0f, -UiSpace.Space4);
+            prt.sizeDelta = PosterSize(art, cellWidth - 2f * UiSpace.Space4);
 
             Image portrait = portraitGO.GetComponent<Image>();
             portrait.sprite = art;
@@ -438,8 +446,8 @@ namespace IdleRPG.UI
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
-            rt.offsetMin = new Vector2(UiSpace.Space8, UiSpace.Space8);
-            rt.offsetMax = new Vector2(-UiSpace.Space8, UiSpace.Space8 + UiType.LineHeight(UiType.Role.Small));
+            rt.offsetMin = new Vector2(UiSpace.Space4, UiSpace.Space4);
+            rt.offsetMax = new Vector2(-UiSpace.Space4, UiSpace.Space4 + UiType.LineHeight(UiType.Role.Small));
         }
 
         /// <summary>
@@ -830,9 +838,11 @@ namespace IdleRPG.UI
             float viewH = treeScroll.viewport != null ? treeScroll.viewport.rect.height : 0f;
             float limit = Mathf.Max(0f, treeContentHeight - viewH);
             float center = NodeYFromTop(treeColumns[column].FrontierOrder);
+            float target = Mathf.Clamp(center - viewH * 0.5f, 0f, limit);
 
-            treeContent.anchoredPosition = new Vector2(0f, Mathf.Clamp(center - viewH * 0.5f, 0f, limit));
+            // Same reason as ScrollTreeToBottom: drive the ScrollRect, not the content's position.
             treeScroll.StopMovement();
+            treeScroll.verticalNormalizedPosition = limit > 0f ? 1f - target / limit : 0f;
             RefreshScrollButton();
         }
 
@@ -922,28 +932,62 @@ namespace IdleRPG.UI
 
             if (nodeRect != null)
             {
-                // The card opens BESIDE the node and away from the nearest viewport edge, so the scroll mask never
-                // cuts it: the two left columns open right, the two right ones open left, and a node in the upper
-                // part of the view opens downwards.
+                // The card sits BESIDE its node, centred on the same row: right of the two left columns, left of
+                // the two right ones. It never flips, so it cannot appear to jump around while you scroll.
                 bool toRight = column <= 1;
                 Vector2 p = nodeRect.anchoredPosition;
                 float gap = NodeSize * 0.5f + UiSpace.Space16;
 
-                float viewHeight = treeScroll != null && treeScroll.viewport != null
-                    ? treeScroll.viewport.rect.height
-                    : 0f;
-                float distanceFromViewTop = -p.y - (treeContent != null ? treeContent.anchoredPosition.y : 0f);
-                bool openDown = viewHeight > 0f && distanceFromViewTop < viewHeight * 0.45f;
-
-                card.pivot = new Vector2(toRight ? 0f : 1f, openDown ? 1f : 0f);
-                card.anchoredPosition = new Vector2(
-                    p.x + (toRight ? gap : -gap),
-                    p.y + (openDown ? -gap : gap));
+                card.pivot = new Vector2(toRight ? 0f : 1f, 0.5f);
+                card.anchoredPosition = new Vector2(p.x + (toRight ? gap : -gap), p.y);
             }
 
             treePopup.transform.SetAsLastSibling();
             treePopup.SetActive(true);
             UpdatePopup();
+            ClampPopupToView();
+        }
+
+        /// <summary>
+        /// Keeps the open card inside the scroll view without detaching it from its node: the card is centred on
+        /// the node and only the overflow moves. Runs after <see cref="UpdatePopup"/>, so the height it clamps is
+        /// the real one (with or without the buy button).
+        /// </summary>
+        private void ClampPopupToView()
+        {
+            if (treePopup == null || treeContent == null || treeScroll == null || treeScroll.viewport == null)
+            {
+                return;
+            }
+
+            RectTransform card = treePopup.GetComponent<RectTransform>();
+            Canvas.ForceUpdateCanvases();
+
+            Rect viewport = treeScroll.viewport.rect;
+            float cardWidth = card.rect.width;
+            float cardHeight = card.rect.height;
+            float scroll = treeContent.anchoredPosition.y;   // content top above the view top
+            float margin = UiSpace.Space8;
+            Vector2 position = card.anchoredPosition;
+
+            // Vertical: the visible band, measured from the content's top, is [scroll, scroll + viewport height].
+            if (viewport.height > cardHeight + 2f * margin)
+            {
+                float highest = -(scroll + margin + cardHeight * 0.5f);
+                float lowest = -(scroll + viewport.height - margin - cardHeight * 0.5f);
+                position.y = Mathf.Clamp(position.y, lowest, highest);
+            }
+            else
+            {
+                position.y = -(scroll + viewport.height * 0.5f);
+            }
+
+            // Horizontal: keep the card's own left edge inside the page.
+            float left = card.pivot.x <= 0f ? position.x : position.x - cardWidth;
+            left = Mathf.Clamp(left, margin, Mathf.Max(margin, viewport.width - margin - cardWidth));
+            position.x = card.pivot.x <= 0f ? left : left + cardWidth;
+
+            card.anchoredPosition = position;
         }
 
         private void UpdatePopup()

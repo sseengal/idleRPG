@@ -17,6 +17,9 @@ namespace IdleRPG.UI
         [SerializeField] private TextMeshProUGUI goldText;
         [SerializeField] private TextMeshProUGUI gemsText;
 
+        // The Party-token counter, built at runtime (see BuildTokenChip) because the scene header ships two chips.
+        private TextMeshProUGUI tokensText;
+
         [Header("Boost chip")]
         [Tooltip("Hidden until an ad boost is running. It is a row item, so it takes a third block beside the chips.")]
         [SerializeField] private GameObject boostChip;
@@ -67,6 +70,7 @@ namespace IdleRPG.UI
             }
 
             RestyleCurrencyIcons();
+            BuildTokenChip();
             ApplyChipAlignment();
             BuildMenuButton();
             ApplyLobbyState(gameManager == null || gameManager.State == GameState.Lobby);
@@ -269,6 +273,54 @@ namespace IdleRPG.UI
             SetChipIcon("GemChip", skin.gemIcon);
         }
 
+        /// <summary>
+        /// The Party-token counter: the third currency. The scene header still ships two chips, so this one is
+        /// built here with the header's own rules - the same plate art, the same icon slot, a Display value and a
+        /// flexible width - and the layout group divides the row three ways by itself.
+        ///
+        /// It is a COUNTER, not a shop button: nothing in the shop is priced in tokens, so it takes no tap and
+        /// wears no plus badge.
+        /// </summary>
+        private void BuildTokenChip()
+        {
+            Transform row = transform.Find("ChipRow");
+
+            if (row == null || row.Find("TokenChip") != null)
+            {
+                return;
+            }
+
+            UiSkin skin = UiSkin.Current;
+            GameObject chip = new GameObject("TokenChip", typeof(RectTransform), typeof(Image));
+            RectTransform chipRect = chip.GetComponent<RectTransform>();
+            chipRect.SetParent(row, false);
+            chip.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            Image plate = chip.GetComponent<Image>();
+            plate.sprite = skin.headerTileSprite != null ? skin.headerTileSprite : UiRuntime.PlateSprite;
+            plate.type = Image.Type.Sliced;
+            plate.pixelsPerUnitMultiplier = skin.headerTileScale;
+            plate.color = Color.white;
+            plate.raycastTarget = false;
+
+            Image icon = UiRuntime.CreateIcon("Icon", chip.transform);
+            icon.sprite = skin.tokenIcon;
+            icon.enabled = icon.sprite != null;
+            RectTransform iconRect = icon.rectTransform;
+            iconRect.anchorMin = new Vector2(0f, 0.5f);
+            iconRect.anchorMax = new Vector2(0f, 0.5f);
+            iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.sizeDelta = new Vector2(UiSpace.ChipIconSlot, UiSpace.ChipIconSize);
+            iconRect.anchoredPosition = new Vector2(UiSpace.ChipIconInset, 0f);
+
+            tokensText = UiRuntime.CreateText(chip.transform, "Value", "0", UiType.Role.Display,
+                TextAlignmentOptions.MidlineLeft, UiTheme.Text);
+            UiRuntime.Stretch(tokensText.rectTransform,
+                UiSpace.ChipIconInset + UiSpace.ChipIconSlot + UiSpace.Space8, 0f,
+                UiSpace.ChipIconInset, 0f);
+            UiType.ApplyAuto(tokensText, UiType.Role.Display);
+        }
+
         private void SetChipIcon(string chipName, Sprite sprite)
         {
             if (sprite == null)
@@ -328,6 +380,9 @@ namespace IdleRPG.UI
                     break;
                 case CurrencyType.Gems:
                     SetText(gemsText, amount);
+                    break;
+                case CurrencyType.PrestigeTokens:
+                    SetText(tokensText, amount);
                     break;
             }
         }
@@ -425,6 +480,7 @@ namespace IdleRPG.UI
             displayedGold = economy.Gold;
             SetText(goldText, economy.Gold);
             SetText(gemsText, economy.Gems);
+            SetText(tokensText, economy.PrestigeTokens);
 
             if (boostChip != null)
             {

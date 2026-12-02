@@ -114,9 +114,11 @@ one and a half fewer lines at once; the 100-line scrollback is unchanged.
 ### 2c. The header is a row, not hand-placed chips (2026-10-14)
 
 The currency chips and a three-bar (hamburger) menu button live in one `ChipRow` under the header, driven by a
-`HorizontalLayoutGroup`. The **two** chips (gold, gems) carry `LayoutElement.flexibleWidth = 1` and divide the
-width; the menu button takes a fixed slice at the end. **2026-11-27:** the key/prestige chip is removed; Perk
-Points live on ASCEND. The boost chip is a row item, shown only while an ad boost runs.
+`HorizontalLayoutGroup`. The chips carry `LayoutElement.flexibleWidth = 1` and divide the width; the menu button
+takes a fixed slice at the end. **2026-11-27:** the key/prestige chip was removed from the scene. **2026-12-02:**
+it is back as a **third chip built at runtime** by `HudHeaderUI.BuildTokenChip` (Party tokens, the same plate art
+and Display value, no tap action and no plus badge) - rebuilding the scene for one chip was not worth the risk.
+The boost chip is a row item, shown only while an ad boost runs.
 
 Why: they used to be placed by hand — the chips at 0.03 / 0.35 / 0.65 of the header, and the runtime button
 at 0.88 — and an earlier token chip and the button **overlapped by about 95 units**. That is how a long currency

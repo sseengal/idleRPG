@@ -82,16 +82,27 @@ namespace IdleRPG.UI
             }
         }
 
+        /// <summary>
+        /// The one page band, inside the lobby's safe box: PageMargin from each side, starting exactly one
+        /// HeaderBandHeight under the safe top - so the air under the top bar is the SectionGap that band already
+        /// contains, and no page leaves a dead strip there - and stopping above the nav bar.
+        /// </summary>
+        private RectTransform PageBand(RectTransform rect)
+        {
+            rect.SetParent(lobbySafe != null ? lobbySafe : lobby.transform, false);
+            rect.anchorMin = new Vector2(0f, PageBottom);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.offsetMin = new Vector2(UiSpace.PageMargin, 0f);
+            rect.offsetMax = new Vector2(-UiSpace.PageMargin, -UiSpace.HeaderBandHeight);
+            return rect;
+        }
+
         /// <summary>One lobby page panel in the shared band (the training page uses the same box).</summary>
         private GameObject CreateLobbyPanel(string name)
         {
             GameObject panel = new GameObject(name, typeof(RectTransform), typeof(Image));
             RectTransform rect = panel.GetComponent<RectTransform>();
-            rect.SetParent(lobby.transform, false);
-            rect.anchorMin = new Vector2(0.02f, PageBottom);
-            rect.anchorMax = new Vector2(0.98f, PageTop);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
+            PageBand(rect);
             Image pageImage = panel.GetComponent<Image>();
             pageImage.color = UiTheme.PageSunken;
             pageImage.sprite = UiRuntime.PlateSprite;
