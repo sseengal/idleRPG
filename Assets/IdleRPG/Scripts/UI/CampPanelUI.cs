@@ -134,9 +134,9 @@ namespace IdleRPG.UI
         }
 
         /// <summary>
-        /// "The party rests for the night.." - one line tucked under the camp title. Same rule as every other
-        /// chrome label: the theme font on white ink (its baked rim is the outline), one type role below Display.
-        /// The title is authored in the scene, so the subtitle is built here instead of forcing a scene rebuild.
+        /// "The party rests for the night.." - one line under the camp title, in its own band below the title's.
+        /// Same rule as every other chrome label: the theme font on white ink (its baked rim is the outline), one
+        /// type role below Display. The title is authored in the scene, so the line is built here.
         /// </summary>
         private void BuildCampSubtitle()
         {
@@ -150,8 +150,8 @@ namespace IdleRPG.UI
                 UiTheme.Text);
 
             RectTransform rect = subtitle.rectTransform;
-            rect.anchorMin = new Vector2(0.10f, 0.835f);
-            rect.anchorMax = new Vector2(0.90f, 0.875f);
+            rect.anchorMin = new Vector2(0.10f, 0.79f);
+            rect.anchorMax = new Vector2(0.90f, 0.86f);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
         }
