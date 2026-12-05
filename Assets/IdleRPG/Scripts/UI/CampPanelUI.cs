@@ -52,6 +52,7 @@ namespace IdleRPG.UI
             monetization = manager != null ? manager.Monetization : null;
 
             ClearStripBackdrop();
+            BuildCampSubtitle();
             BuildActors();
             WireButtons();
 
@@ -130,6 +131,28 @@ namespace IdleRPG.UI
             {
                 Destroy(shadow);
             }
+        }
+
+        /// <summary>
+        /// "The party rests for the night.." - one quiet line under the camp title. The title is authored in the
+        /// scene, so the subtitle is built here: same centred band, one type role smaller, secondary ink.
+        /// </summary>
+        private void BuildCampSubtitle()
+        {
+            if (campView == null || campView.transform.Find("Subtitle") != null)
+            {
+                return;
+            }
+
+            TextMeshProUGUI subtitle = UiRuntime.CreateText(campView.transform, "Subtitle",
+                "The party rests for the night..", UiType.Role.Sentence, TextAlignmentOptions.Center,
+                UiTheme.InkMedium);
+
+            RectTransform rect = subtitle.rectTransform;
+            rect.anchorMin = new Vector2(0.10f, 0.79f);
+            rect.anchorMax = new Vector2(0.90f, 0.86f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         private void ApplyState(bool open)
