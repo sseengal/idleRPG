@@ -105,6 +105,45 @@ namespace IdleRPG.UI
             return view;
         }
 
+        /// <summary>
+        /// Gives an ALREADY BUILT button the shared press behaviour - squash, press darken and the disabled
+        /// grayscale - without changing its authored look: the face keeps its current colour as the idle colour,
+        /// and nothing is repainted. Safe to call twice; pass <paramref name="rebind"/> after restyling a face so
+        /// the idle colour follows the new one.
+        ///
+        /// ELI5: the same button feel, bolted onto a button that was made somewhere else.
+        /// </summary>
+        public static UiPlateButton Ensure(Button button, bool rebind = false)
+        {
+            if (button == null)
+            {
+                return null;
+            }
+
+            UiPlateButton existing = button.GetComponent<UiPlateButton>();
+
+            if (existing != null && !rebind)
+            {
+                return existing;
+            }
+
+            Image face = button.targetGraphic as Image;
+            Color idle = face != null ? face.color : UiTheme.ActionFace;
+
+            UIEffect uiEffect = button.GetComponent<UIEffect>();
+
+            if (uiEffect == null)
+            {
+                uiEffect = button.gameObject.AddComponent<UIEffect>();
+            }
+
+            UiPlateButton view = existing != null ? existing : button.gameObject.AddComponent<UiPlateButton>();
+            view.Bind(button.transform as RectTransform, face, null, uiEffect, button, idle, idle, slimBorder: false);
+            view.SetInteractable(button.IsInteractable());
+
+            return view;
+        }
+
         public void Bind(RectTransform rootRect, Image frameImage, TextMeshProUGUI labelText, UIEffect uiEffect,
             Button buttonRef, Color idle, Color active, bool slimBorder = true, Color? ink = null)
         {

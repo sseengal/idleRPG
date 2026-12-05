@@ -190,6 +190,17 @@ namespace IdleRPG.UI
                     storyPlayer = null;
                 }
             }
+
+            // One sweep at the end of Start: every VISIBLE button on the HUD (header plates, camp cards, ability
+            // cells, log tabs, formation pads, pause and offline/defeat cards) gets the same press feel, including
+            // the ones authored in the scene. Dialogs built later go through UiRuntime.CreateButton, which does
+            // the same thing, so nothing has to remember per call site.
+            UiPressStandard.Apply(gameObject);
+
+            if (modalRoot != null)
+            {
+                UiPressStandard.Apply(modalRoot.gameObject);
+            }
         }
 
         /// <summary>Shows one scene. The service calls this and resumes the wave through the callback.</summary>

@@ -260,6 +260,9 @@ namespace IdleRPG.UI
                 button.onClick.AddListener(onClick);
             }
 
+            // Every button built at runtime carries the shared press feel, so a new panel cannot ship without it.
+            UiPlateButton.Ensure(button);
+
             return button;
         }
 

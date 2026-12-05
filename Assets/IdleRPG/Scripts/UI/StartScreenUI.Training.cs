@@ -632,6 +632,11 @@ namespace IdleRPG.UI
             Button button = nodeGO.AddComponent<Button>();
             button.targetGraphic = hit;
             button.transition = Selectable.Transition.None;
+
+            // The tree is the one place that opts OUT of the shared press: 1,357 nodes would each carry a component
+            // that ticks every frame, for a squeeze nobody asked for.
+            nodeGO.AddComponent<UiPressSkip>();
+
             TrainingNode captured = node;
             int capturedColumn = column;
             button.onClick.AddListener(() => OnNodeTap(captured, capturedColumn));

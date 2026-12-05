@@ -227,6 +227,10 @@ namespace IdleRPG.UI
 
             HighlightNav("BATTLE");
 
+            // Same sweep as the HUD: the lobby's own buttons get the shared press feel (the nav tabs are skipped -
+            // they carry their own lift and halo). Pages built later go through UiPlateButton.Create.
+            UiPressStandard.Apply(lobby);
+
             // The old top-right MENU button is retired (2026-11-14): the header's three-bar menu returns to the
             // lobby now, so there is one menu affordance instead of two overlapping ones.
         }

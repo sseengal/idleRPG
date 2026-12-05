@@ -97,13 +97,10 @@ namespace IdleRPG.UI
                 face.color = Color.white;
             }
 
-            if (GetComponent<UiPlateButton>() == null)
-            {
-                UIEffect effect = gameObject.AddComponent<UIEffect>();
-                UiPlateButton plate = gameObject.AddComponent<UiPlateButton>();
-                plate.Bind((RectTransform)transform, face, null, effect, button, Color.white, Color.white,
-                    slimBorder: false);
-            }
+            // Re-bind, do not just add: the face was restyled above, and the shared press must follow the NEW
+            // colour. A button that was already decorated by the scene-wide sweep would otherwise be pulled back
+            // to its authored colour by the idle tween.
+            UiPlateButton.Ensure(button, rebind: true);
         }
     }
 }

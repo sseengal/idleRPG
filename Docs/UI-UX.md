@@ -404,6 +404,19 @@ Two changes make the plate read as a button rather than a slab:
 `FantasyTabButton` keeps its lift and halo for the bottom tabs. Panels come from `UiRuntime.Plate`; small
 chips stay flat on purpose.
 
+**Every visible button carries it (2026-12-05).** Two additions make that true without anyone remembering:
+- `UiPlateButton.Ensure(button)` bolts the behaviour onto an EXISTING button: it infers the face from
+  `targetGraphic`, reuses or adds the `UIEffect`, and binds idle = the face's current colour, so an authored
+  look is never repainted. `UiRuntime.CreateButton` calls it, which covers every runtime panel (party tabs,
+  roster, inventory, cards, sheets, dropdowns).
+- `UiPressStandard.Apply(root)` runs once for the HUD and once for the lobby canvas: every `Button` gets the
+  behaviour except the bottom tabs (own lift), invisible catchers (nothing to animate) and anything marked
+  `UiPressSkip`. That is how the scene-authored buttons - camp cards, header plates, formation pads, log tabs,
+  offline/defeat cards - gained the press without a scene rebuild.
+
+The **training-tree nodes opt out** (`UiPressSkip`): 1,357 of them would each carry a component that ticks every
+frame, and the squeeze is not worth it on that page.
+
 ### 12a. Action button art: three faces, one source (2026-11-22)
 
 The owner drew three bar faces: **primary** (gold), **danger** (red) and **neutral** (slate). Each is 88x30
